@@ -45,11 +45,17 @@ namespace ShiftGame
             new HeroDefinition("Shade", "暮影", "SHADOW / 暗影", "CLAYMORE / 双手剑", "化作影子，穿越指定影门。\nBecome a shadow and pass through shadow gates.",new Color(.62f,.36f,1f),3.5f,34f,.8f,3.2f,6.1f,125f),
             new HeroDefinition("Halo", "光环", "LIGHT / 光", "SWORD / 单手剑", "激活光之装置，显露隐藏光桥。\nReveal hidden bridges and symbols at light devices.",new Color(1f,.79f,.26f),5f,20f,.38f,2.6f,6.5f,105f),
             new HeroDefinition("Iris", "霜瞳", "FROST / 冰", "POLEARM / 长柄武器", "暂时冻结移动平台或旋转机关。\nFreeze one moving mechanism at a time.",new Color(.27f,.83f,1f),8f,24f,.54f,4f,6.3f,110f),
-            new HeroDefinition("Flora", "繁枝", "LIFE / 生命", "BOW / 弓", "将特殊植物在桥与梯子之间切换。\nTransform special vines into a bridge or ladder.",new Color(.36f,.95f,.48f),7f,22f,.55f,16f,6.7f,95f),
+            new HeroDefinition("Flora", "繁枝", "LIFE / 生命", "BOW / 弓", "让特殊植物切换为桥或梯子。\nTransform special vines into a bridge or ladder.",new Color(.36f,.95f,.48f),7f,22f,.55f,16f,6.7f,95f),
             new HeroDefinition("Tempo", "时拍", "TIME / 时间", "CATALYST / 法器", "回到上一个存档点之前，恢复当时状态。\nRewind to the checkpoint before the latest one.",new Color(1f,.44f,.42f),20f,25f,.66f,13f,6.3f,100f)
         };
 
         public ShiftPlayer Player;
+        [Range(0,1)] public int LevelIndex;
+        public bool IsChallenge => LevelIndex == 1;
+        public bool LevelMenuOpen { get; private set; }
+        public string LevelTitle => IsChallenge ? "正式关 · 时序裂隙" : "教学关 · 五相浮岛";
+        public int StageCount => IsChallenge ? 4 : 7;
+        static bool enterSelectedLevel;
         public HeroProgress[] Progress = new HeroProgress[5];
         public Vector3 SpawnPoint;
         public int Coins, Stage, Deaths;
@@ -84,7 +90,9 @@ namespace ShiftGame
         void Awake()
         {
             Instance=this;
-            Time.timeScale=1;
+            LevelMenuOpen=!enterSelectedLevel;
+            enterSelectedLevel=false;
+            SetPaused(LevelMenuOpen);
             Application.targetFrameRate=60;
             for(int i=0;i<5;i++) Progress[i]=new HeroProgress {Health=Heroes[i].BaseHealth};
         }
@@ -104,8 +112,8 @@ namespace ShiftGame
             follow.Target=Player.transform;
             if(!GetComponent<ShiftAudio>()) gameObject.AddComponent<ShiftAudio>();
             yield return null;
-            SetCheckpoint("arrival",SpawnPoint,"沿石板路径前进，抵达影门 / Follow the stone path to the shadow gate",0);
-            Toast("SHIFT  ·  短按切换角色，长按查看五名旅者",5f);
+            SetCheckpoint("arrival",SpawnPoint,IsChallenge ? "观察裂隙中的机关组合，找到通往核心的路线。" : "沿石板路径前进，抵达影门 / Follow the stone path to the shadow gate",0);
+            Toast(IsChallenge ? "正式关 · 无自动回血。结合技能、掩体与蓄力攻击前进。" : "教学关 · 短按 SHIFT 切换，长按查看角色；无自动回血。",5f);
             started=true;
         }
         void Update()
@@ -114,6 +122,13 @@ namespace ShiftGame
             if(!Paused && !Won) Elapsed+=Time.deltaTime;
             var kb=Keyboard.current;
             if(kb==null) return;
+            if(LevelMenuOpen)
+            {
+                if(kb.digit1Key.wasPressedThisFrame)LoadLevel(0);
+                else if(kb.digit2Key.wasPressedThisFrame)LoadLevel(1);
+                else if(kb.escapeKey.wasPressedThisFrame)CloseMenus();
+                return;
+            }
             bool pressed=kb.leftShiftKey.wasPressedThisFrame || kb.rightShiftKey.wasPressedThisFrame;
             bool down=kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
             if(pressed && !Won && !ShopOpen)
@@ -140,8 +155,16 @@ namespace ShiftGame
             }
         }
         public void Toast(string message, float seconds=3.5f) { ToastText=message; ToastUntil=Time.unscaledTime+seconds; }
-        public void SetPaused(bool value) { Paused=value; Time.timeScale=value?0:1; }
-        public void CloseMenus() { RosterOpen=false; ShopOpen=false; if(!Won) SetPaused(false); }
+        public void SetPaused(bool value) { Paused=value; if(value && Player)Player.CancelCharge(); Time.timeScale=value?0:1; }
+        public void CloseMenus() { RosterOpen=false; ShopOpen=false; LevelMenuOpen=false; if(!Won) SetPaused(false); }
+        public void OpenLevelMenu() { RosterOpen=false; ShopOpen=false; LevelMenuOpen=true; SetPaused(true); }
+        public void OpenRoster() { LevelMenuOpen=false; ShopOpen=false; RosterOpen=true; SetPaused(true); }
+        public void LoadLevel(int index)
+        {
+            enterSelectedLevel=true;
+            Time.timeScale=1;
+            SceneManager.LoadScene(index==1?"SHIFT_Convergence":"SHIFT_Fivefold");
+        }
         public void SelectHero(int index)
         {
             if(Player) Player.SwitchHero(Mathf.Clamp(index,0,4));
@@ -200,7 +223,7 @@ namespace ShiftGame
         {
             if(snapshots.Count<2) { Toast("还没有更早的存档 / No earlier checkpoint yet");return false; }
             snapshots.RemoveAt(snapshots.Count-1);
-            Restore(snapshots[snapshots.Count-1],false);
+            Restore(snapshots[snapshots.Count-1]);
             Toast("时间回溯  ↶  已返回上一个存档点之前",4f);
             ShiftAudio.Play(ShiftSound.Rewind);
             return true;
@@ -208,12 +231,12 @@ namespace ShiftGame
         public void Respawn()
         {
             Deaths++;
-            if(snapshots.Count>0) Restore(snapshots[snapshots.Count-1],true);
+            if(snapshots.Count>0) Restore(snapshots[snapshots.Count-1]);
             else Player.Teleport(SpawnPoint);
             Toast("重新集结  ·  返回最近存档 / Restored latest checkpoint",4f);
             ShiftAudio.Play(ShiftSound.Rewind);
         }
-        void Restore(RunSnapshot snap,bool heal)
+        void Restore(RunSnapshot snap)
         {
             foreach(var projectile in FindObjectsByType<ShiftProjectile>(FindObjectsSortMode.None)) { projectile.gameObject.SetActive(false); Destroy(projectile.gameObject); }
             foreach(var coin in FindObjectsByType<ShiftCoin>(FindObjectsInactive.Include,FindObjectsSortMode.None))
@@ -222,7 +245,7 @@ namespace ShiftGame
                 if(pair.Key && pair.Key is IShiftRewindable target) target.RestoreState(pair.Value);
             Coins=snap.Coins; Stage=snap.Stage; Objective=snap.Objective; CheckpointName=snap.Id;
             reachedCheckpoints=new HashSet<string>(snap.Reached);
-            for(int i=0;i<5;i++) { Progress[i]=snap.Heroes[i].Copy(); if(heal)Progress[i].Health=Heroes[i].BaseHealth+Progress[i].HealthLevel*20; }
+            for(int i=0;i<5;i++) Progress[i]=snap.Heroes[i].Copy();
             Player.Teleport(snap.Position);
             Player.GiveInvulnerability(2f);
             Player.FrozenTarget=null;
@@ -231,11 +254,11 @@ namespace ShiftGame
         {
             if(Won)return;
             Won=true; RosterOpen=false; ShopOpen=false; SetPaused(true);
-            Toast("SHIFT COMPLETE / 五相归一",30);
+            Toast(IsChallenge ? "裂隙已平息 / CONVERGENCE COMPLETE" : "教学完成 · 准备挑战时序裂隙",4);
             ShiftAudio.Play(ShiftSound.Victory);
         }
         public void RestartRun()
-        { Time.timeScale=1; SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); }
+        { LoadLevel(LevelIndex); }
         void OnDestroy() { if(Instance==this) { Instance=null; Time.timeScale=1; } }
     }
 }

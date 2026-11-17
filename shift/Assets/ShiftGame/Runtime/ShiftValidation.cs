@@ -96,7 +96,7 @@ namespace ShiftGame
                 yield return Execute("living bridge and ladder",Plants());
                 yield return Execute("checkpoint rewind",Rewind());
                 yield return Execute("weapons and upgrades",CombatAndUpgrades());
-                yield return Execute("regeneration",Regeneration());
+                yield return Execute("no passive regeneration",NoRegeneration());
                 yield return Execute("finish beacon",Finish());
             }
             ReleaseTestKeyboard();
@@ -292,13 +292,17 @@ namespace ShiftGame
             game.CloseMenus();target.gameObject.SetActive(false);
         }
 
-        IEnumerator Regeneration()
+        IEnumerator NoRegeneration()
         {
             ReadyAt(new Vector3(30,.18f,-7),1);player.GiveInvulnerability(0);game.Progress[1].Health=player.MaxHealth-30;player.TakeDamage(5);
+            game.Progress[0].Health=60;
             float damaged=player.Health;yield return new WaitForSeconds(.8f);
-            Check("damage postpones regeneration",Mathf.Abs(player.Health-damaged)<.01f,"Health immediately after combat="+damaged+", after .8s="+player.Health);
+            Check("health stays damaged immediately after combat",Mathf.Abs(player.Health-damaged)<.01f,"Health immediately after combat="+damaged+", after .8s="+player.Health);
             yield return new WaitForSeconds(7f);
-            Check("health regenerates after leaving combat",player.Health>damaged+.5f&&player.Health<=player.MaxHealth,"Health before="+damaged+", after="+player.Health+", max="+player.MaxHealth);
+            Check("active and reserve heroes do not regenerate",Mathf.Abs(player.Health-damaged)<.01f&&Mathf.Abs(game.Progress[0].Health-60)<.01f,"Active health before="+damaged+", after="+player.Health+"; inactive Shade="+game.Progress[0].Health);
+            game.SetCheckpoint("validation-damaged",player.transform.position,"Damaged checkpoint",0);
+            game.Progress[1].Health=1;game.Respawn();
+            Check("respawn restores saved health without a free refill",Mathf.Abs(player.Health-damaged)<.01f,"Saved="+damaged+", respawn="+player.Health+", max="+player.MaxHealth);
         }
 
         IEnumerator Finish()

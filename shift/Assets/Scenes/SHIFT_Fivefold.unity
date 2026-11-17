@@ -254,6 +254,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShiftGame.ShiftGameController
   Player: {fileID: 0}
+  LevelIndex: 0
   Progress:
   - Health: 0
     SpeedLevel: 0

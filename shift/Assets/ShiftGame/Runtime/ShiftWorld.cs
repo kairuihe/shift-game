@@ -17,23 +17,29 @@ namespace ShiftGame
         static Transform root;
         static readonly Vector2[] octagon={new Vector2(-.78f,-1),new Vector2(.78f,-1),new Vector2(1,-.78f),new Vector2(1,.78f),new Vector2(.78f,1),new Vector2(-.78f,1),new Vector2(-1,.78f),new Vector2(-1,-.78f)};
 
+        public static Transform Root => root;
+        public static void BeginWorld(string name)
+        {
+            root=new GameObject(name).transform;
+            SetupMaterials(); SetupLight();
+        }
         public static void Build(ShiftGameController game)
         {
-            root=new GameObject("SHIFT · The Fivefold Isles").transform;
-            SetupMaterials(); SetupLight();
+            if(game.IsChallenge) { ShiftChallengeWorld.Build(game); return; }
+            BeginWorld("SHIFT · The Fivefold Isles — Training");
             // Every island is real geometry; the blue space between them is a fall hazard.
             Island("Arrival meadow",new Vector3(0,0,5),22,24,grass);
             Island("Sunwell sanctuary",new Vector3(0,0,30),22,18,grass);
             Island("Frozen observatory",new Vector3(0,0,63),22,22,MakeMaterial("Frost turf",new Color(.34f,.65f,.72f)));
             Island("Verdant landing",new Vector3(0,0,97),22,16,grass);
             Island("Seed stepping isle",new Vector3(0,0,117),10,8,grass);
-            Island("Garden of echoes",new Vector3(0,4.5f,133),22,18,grass);
+            Island("Garden of echoes",new Vector3(0,4.5f,131),22,14,grass);
             Island("The Sundial arena",new Vector3(0,4.5f,151),26,26,MakeMaterial("Arena teal",new Color(.20f,.47f,.48f)));
-            Island("Summit approach",new Vector3(0,4.5f,169),17,12,grass);
+            Island("Summit approach",new Vector3(0,4.5f,170),17,12,grass);
             Island("Fivefold summit",new Vector3(0,4.5f,191),21,18,grass);
-            Bridge("Stone causeway",new Vector3(0,-.14f,19),4.2f,6,path,true);
-            Bridge("Garden causeway",new Vector3(0,4.36f,139),5.4f,5,path,true);
-            Bridge("Arena causeway",new Vector3(0,4.36f,164),5.2f,5,path,true);
+            Bridge("Stone causeway",new Vector3(0,.04f,19),4.2f,6,path,true);
+            Bridge("Garden causeway",new Vector3(0,4.54f,139),5.4f,5,path,true);
+            Bridge("Arena causeway",new Vector3(0,4.54f,164),5.2f,5,path,true);
             Arrival(); Sunwell(); Observatory(); Garden(); Arena(); Summit();
             AmbientIslands();
             game.Objective="Find the violet gate. Tap SHIFT to choose Shade, then press E.";
@@ -97,7 +103,7 @@ namespace ShiftGame
             WorldText("02  /  SUNWELL",new Vector3(0,.14f,28),.34f,Light);
             Checkpoint("sunwell",new Vector3(0,.18f,25),23,1,"HALO  ·  Reveal the lost bridge at the golden light well.");
             Tree(new Vector3(-7,0,28),1.3f,Light); Tree(new Vector3(8,0,33),1.1f,Life);
-            var light=LightWell(new Vector3(0,0,35.3f),new Vector3(0,-.12f,45.5f),14,4.2f);
+            var light=LightWell(new Vector3(0,0,35.3f),new Vector3(0,.04f,45.5f),14,4.2f);
             GhostPath(39.3f,51.7f,0);
             ShiftEnemy.Create(new Vector3(6,.15f,29),EnemyKind.Plant).DetectionRange=6;
             ShiftEnemy.Create(new Vector3(-5,.15f,34),EnemyKind.Guard).DetectionRange=5;
@@ -139,7 +145,7 @@ namespace ShiftGame
             var plant=new GameObject("Flora · Living mechanism"); plant.transform.SetParent(root); plant.transform.position=new Vector3(-1.8f,0,104.2f);
             Bud(plant.transform,Vector3.zero);
             var mechanism=plant.AddComponent<ShiftPlantMechanism>();
-            var bridge=new GameObject("Plant · Bridge form"); bridge.transform.SetParent(root); bridge.transform.position=new Vector3(0,-.12f,109.5f);
+            var bridge=new GameObject("Plant · Bridge form"); bridge.transform.SetParent(root); bridge.transform.position=new Vector3(0,.04f,109.5f);
             BridgeLocal("Living leaf bridge",bridge.transform,Vector3.zero,4.5f,10,lifeMat,true);
             for(int i=0;i<7;i++)
             {
@@ -161,7 +167,7 @@ namespace ShiftGame
             WorldText("E  GROW A LADDER",new Vector3(0,1.8f,116),.2f,Life);
             ShiftEnemy.Create(new Vector3(5,.15f,98),EnemyKind.Plant).DetectionRange=5;
             Coins(new Vector3(0,.7f,108),new Vector3(0,.7f,114),4);
-            Path(0,124,136,4.5f);
+            Path(0,125,136,4.5f);
             Tree(new Vector3(-7,4.5f,129),1.1f,TimeColor); Tree(new Vector3(7,4.5f,133),1.3f,Life);
             WorldText("05  /  ECHO GARDEN",new Vector3(0,4.64f,129),.32f,TimeColor);
             Checkpoint("echo-garden",new Vector3(0,4.68f,126),124,4,"TEMPO  ·  E rewinds to the checkpoint before the latest save. Coins and enemies rewind too.");
@@ -208,7 +214,7 @@ namespace ShiftGame
         static void Summit()
         {
             Gate(new Vector3(0,4.5f,167),true);
-            LightWell(new Vector3(0,4.5f,172),new Vector3(0,4.38f,178.5f),8,4.2f);
+            LightWell(new Vector3(0,4.5f,172),new Vector3(0,4.54f,178.5f),8,4.2f);
             GhostPath(175,182.5f,4.5f);
             Checkpoint("summit",new Vector3(0,4.68f,170),169.5f,6,"HALO  ·  Reveal the last bridge and reach the Fivefold beacon.");
             Path(0,183,191,4.5f);
@@ -260,14 +266,14 @@ namespace ShiftGame
             WorldText("H  ·  E  REVEAL",position+new Vector3(0,2.65f,0),.23f,Light);
             return mechanism;
         }
-        static void Checkpoint(string id,Vector3 position,float triggerZ,int stage,string objective)
+        public static void Checkpoint(string id,Vector3 position,float triggerZ,int stage,string objective)
         {
             var marker=new GameObject("Checkpoint · "+id); marker.transform.SetParent(root); marker.transform.position=position;
             var zone=marker.AddComponent<ShiftCheckpointZone>(); zone.Id=id; zone.SafePosition=position; zone.TriggerZ=triggerZ; zone.Stage=stage; zone.Objective=objective;
             GroundRing(new Vector3(position.x,position.y-.11f,position.z),1.3f,gold);
             for(int i=-1;i<=1;i+=2) Sphere("Checkpoint firefly",marker.transform,new Vector3(i*1.8f,.6f,0),Vector3.one*.15f,lightMat,false).AddComponent<ShiftFloatDecoration>();
         }
-        static void Shrine(Vector3 position)
+        public static void Shrine(Vector3 position)
         {
             var shrine=new GameObject("Upgrade shrine"); shrine.transform.SetParent(root); shrine.transform.position=position;
             Cylinder("Shrine pedestal",shrine.transform,new Vector3(0,.4f,0),new Vector3(.85f,.4f,.85f),dark,true);
@@ -276,7 +282,7 @@ namespace ShiftGame
             shrine.AddComponent<ShiftUpgradeShrine>();
             WorldText("F  UPGRADE",position+new Vector3(0,2.6f,0),.23f,Light);
         }
-        static void Bud(Transform parent,Vector3 local)
+        public static void Bud(Transform parent,Vector3 local)
         {
             Cylinder("Bud stalk",parent,local+Vector3.up*.4f,new Vector3(.2f,.4f,.2f),leaf,false);
             Sphere("Living bud",parent,local+Vector3.up*1.1f,new Vector3(.8f,1,.8f),lifeMat,false).AddComponent<ShiftFloatDecoration>().Spin=5;
@@ -287,16 +293,16 @@ namespace ShiftGame
                 petal.transform.localRotation=Quaternion.Euler(0,i*90,20);
             }
         }
-        static void Path(float x,float start,float end,float y)
+        public static void Path(float x,float start,float end,float y)
         {
             for(float z=start;z<=end;z+=1.8f)
             {
-                var tile=Box("Waystone",root,new Vector3(x+Mathf.Sin(z*3)*.12f,y+.018f,z),new Vector3(2.7f,.035f,1.45f),path,false);
+                var tile=Box("Waystone",root,new Vector3(x+Mathf.Sin(z*3)*.12f,y+.05f,z),new Vector3(2.7f,.12f,1.45f),path,true);
                 tile.transform.rotation=Quaternion.Euler(0,Mathf.Sin(z)*3,0);
             }
         }
-        static void Coins(Vector3 from,Vector3 to,int count) { for(int i=0;i<count;i++) ShiftCoin.Create(Vector3.Lerp(from,to,i/(float)Mathf.Max(1,count-1)),2); }
-        static void GhostPath(float start,float end,float y)
+        public static void Coins(Vector3 from,Vector3 to,int count) { for(int i=0;i<count;i++) ShiftCoin.Create(Vector3.Lerp(from,to,i/(float)Mathf.Max(1,count-1)),2); }
+        public static void GhostPath(float start,float end,float y)
         {
             for(float z=start;z<=end;z+=1.5f) for(int side=-1;side<=1;side+=2)
                 Sphere("Hidden path spark",root,new Vector3(side*2.1f,y+.3f,z),Vector3.one*.1f,gold,false).AddComponent<ShiftFloatDecoration>().Spin=0;
@@ -319,12 +325,12 @@ namespace ShiftGame
             if(!solid) { var c=obj.GetComponent<Collider>(); if(Application.isPlaying) Object.Destroy(c); else Object.DestroyImmediate(c); }
             return obj;
         }
-        static GameObject Bridge(string name,Vector3 position,float width,float length,Material material,bool solid) => BridgeLocal(name,root,position,width,length,material,solid);
-        static GameObject BridgeLocal(string name,Transform parent,Vector3 position,float width,float length,Material material,bool solid)
+        public static GameObject Bridge(string name,Vector3 position,float width,float length,Material material,bool solid) => BridgeLocal(name,root,position,width,length,material,solid);
+        public static GameObject BridgeLocal(string name,Transform parent,Vector3 position,float width,float length,Material material,bool solid)
         {
             return Box(name,parent,position,new Vector3(width,.28f,length),material,solid);
         }
-        static void Island(string name,Vector3 p,float width,float length,Material turf)
+        public static void Island(string name,Vector3 p,float width,float length,Material turf)
         {
             var o=new GameObject(name); o.transform.SetParent(root); o.transform.position=p;
             var vertices=new List<Vector3>(); var top=new List<int>(); var sides=new List<int>();
@@ -358,8 +364,8 @@ namespace ShiftGame
             var mesh=new Mesh{name=name+" mesh",vertices=v,triangles=t};mesh.RecalculateNormals();
             obj.AddComponent<MeshFilter>().sharedMesh=mesh;obj.AddComponent<MeshRenderer>().sharedMaterial=material; return obj;
         }
-        static void GroundRing(Vector3 position,float radius,Material material) { Ring("Ground sigil",root,position,radius,.055f,material); }
-        static GameObject WorldText(string text,Vector3 position,float size,Color color)
+        public static void GroundRing(Vector3 position,float radius,Material material) { Ring("Ground sigil",root,position,radius,.055f,material); }
+        public static GameObject WorldText(string text,Vector3 position,float size,Color color)
         {
             var obj=new GameObject(text); obj.transform.SetParent(root); obj.transform.position=position; obj.transform.rotation=Quaternion.Euler(55,0,0);
             var tm=obj.AddComponent<TextMesh>();tm.text=text;tm.fontSize=52;tm.characterSize=size*.27f;tm.anchor=TextAnchor.MiddleCenter;tm.alignment=TextAlignment.Center;tm.color=color;
@@ -367,7 +373,7 @@ namespace ShiftGame
             var renderer=obj.GetComponent<MeshRenderer>(); renderer.sharedMaterial=font.material; renderer.shadowCastingMode=ShadowCastingMode.Off; renderer.receiveShadows=false;
             return obj;
         }
-        static void Tree(Vector3 position,float scale,Color color)
+        public static void Tree(Vector3 position,float scale,Color color)
         {
             var tree=new GameObject("Cloudleaf tree");tree.transform.SetParent(root);tree.transform.position=position;tree.transform.localScale=Vector3.one*scale;
             var prefab=Resources.Load<GameObject>("ShiftArt/ShiftTree");
@@ -379,7 +385,7 @@ namespace ShiftGame
             Sphere("Cloud crown",tree.transform,new Vector3(.7f,2.2f,-.25f),new Vector3(1.8f,1.6f,1.9f),foliage,false);
             Sphere("Canopy highlight",tree.transform,new Vector3(.3f,3.2f,0),new Vector3(1.8f,1.1f,1.6f),MakeMaterial("Young leaf",Color.Lerp(color,white.color,.2f)),false);
         }
-        static void Flowers(Vector3 position,Color color)
+        public static void Flowers(Vector3 position,Color color)
         {
             var mat=MakeMaterial("Flower petals",color);
             for(int n=0;n<6;n++)
@@ -390,7 +396,7 @@ namespace ShiftGame
                 Sphere("Flower heart",root,p+Vector3.up*.53f,Vector3.one*.11f,gold,false);
             }
         }
-        static void Crystal(Vector3 position,float scale)
+        public static void Crystal(Vector3 position,float scale)
         {
             var cluster=new GameObject("Glacier crystals");cluster.transform.SetParent(root);cluster.transform.position=position;
             var prefab=Resources.Load<GameObject>("ShiftArt/ShiftCrystal");
@@ -401,7 +407,7 @@ namespace ShiftGame
                 gem.transform.localRotation=Quaternion.Euler(5,i*35,(i-1)*-15);
             }
         }
-        static void Pillar(Vector3 position,float height,Material accent)
+        public static void Pillar(Vector3 position,float height,Material accent)
         {
             Cylinder("Sanctuary column",root,position+Vector3.up*height*.5f,new Vector3(.55f,height*.5f,.55f),stone,true);
             Cylinder("Column foot",root,position+Vector3.up*.2f,new Vector3(.8f,.2f,.8f),dark,false);

@@ -67,9 +67,21 @@ namespace ShiftGame
         public static void Slash(Vector3 position,Vector3 direction,Color color,float radius,bool heavy)
         {
             var go=new GameObject("Weapon sweep");go.transform.position=position;go.transform.rotation=Quaternion.LookRotation(direction);
-            var line=go.AddComponent<LineRenderer>();line.useWorldSpace=false;line.positionCount=28;line.sharedMaterial=Material(color,true);line.startWidth=line.endWidth=heavy?.16f:.09f;
+            var line=go.AddComponent<LineRenderer>();line.useWorldSpace=false;line.positionCount=28;line.sharedMaterial=Material(color,true);line.startWidth=line.endWidth=heavy?.27f:.08f;
             for(int i=0;i<28;i++){float a=Mathf.Lerp(-75,75,i/27f)*Mathf.Deg2Rad;line.SetPosition(i,new Vector3(Mathf.Sin(a)*radius,Mathf.Sin(i/27f*Mathf.PI)*.15f,Mathf.Cos(a)*radius));}
-            go.AddComponent<ShiftSweep>();
+            if(heavy)
+            {
+                var inner=Line("Charged sweep core",go.transform,Color.Lerp(color,Color.white,.7f),.07f);inner.useWorldSpace=false;inner.positionCount=28;
+                for(int i=0;i<28;i++){float a=Mathf.Lerp(-90,90,i/27f)*Mathf.Deg2Rad;inner.SetPosition(i,new Vector3(Mathf.Sin(a)*radius*.8f,.13f,Mathf.Cos(a)*radius*.8f));}
+            }
+            var sweep=go.AddComponent<ShiftSweep>();sweep.Duration=heavy?.38f:.16f;
+        }
+        public static void Shockwave(Vector3 position,Color color,float radius)
+        {
+            var go=new GameObject("Charged release shockwave");go.transform.position=position;
+            var line=Line("Element shock ring",go.transform,color,.075f);line.useWorldSpace=false;line.loop=true;line.positionCount=40;
+            for(int i=0;i<40;i++){float a=i/40f*Mathf.PI*2;line.SetPosition(i,new Vector3(Mathf.Cos(a)*radius,0,Mathf.Sin(a)*radius));}
+            go.AddComponent<ShiftSweep>().Duration=.32f;
         }
     }
     public sealed class ShiftSpark : MonoBehaviour
@@ -84,7 +96,8 @@ namespace ShiftGame
     }
     public sealed class ShiftSweep : MonoBehaviour
     {
-        float life=.18f;
-        void Update(){if(Time.timeScale==0)return;life-=Time.deltaTime;transform.localScale=Vector3.one*(1+( .18f-life)*1.7f);if(life<=0)Destroy(gameObject);}
+        public float Duration=.18f;
+        float age;
+        void Update(){if(Time.timeScale==0)return;age+=Time.deltaTime;transform.localScale=Vector3.one*(1+age*1.7f);if(age>=Duration)Destroy(gameObject);}
     }
 }

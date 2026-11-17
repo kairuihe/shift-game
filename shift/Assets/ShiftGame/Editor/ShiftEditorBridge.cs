@@ -17,6 +17,7 @@ namespace ShiftGame.Editor
         static readonly string CommandPath=Path.GetFullPath("Temp/shift-command.json");
         static readonly string StatusPath=Path.GetFullPath("Temp/shift-status.json");
         const string ScenePath="Assets/Scenes/SHIFT_Fivefold.unity";
+        const string ChallengePath="Assets/Scenes/SHIFT_Convergence.unity";
         static ShiftEditorBridge() { EditorApplication.update+=Tick; }
         static void Tick()
         {
@@ -34,11 +35,17 @@ namespace ShiftGame.Editor
                     case "stop":if(EditorApplication.isPlaying)EditorApplication.isPlaying=false;break;
                     case "validate":ShiftValidation.RunFromEditor();break;
                     case "encounter":EditorApplication.ExecuteMenuItem("SHIFT/Run Encounter Validation");break;
+                    case "challenge-validate":EditorApplication.ExecuteMenuItem("SHIFT/Run Challenge Validation");break;
+                    case "charge-validate":EditorApplication.ExecuteMenuItem("SHIFT/Run Charge Validation");break;
+                    case "challenge-combat":EditorApplication.ExecuteMenuItem("SHIFT/Run Challenge Combat Validation");break;
+                    case "tutorial":OpenTutorial();break;
+                    case "challenge":OpenChallenge();break;
                     case "screenshot":ScreenCapture.CaptureScreenshot(cmd.path,1);break;
                     case "build":Build(cmd.path);break;
                     case "diagnose":Diagnose();break;
                     case "refresh":AssetDatabase.Refresh();break;
-                    case "roster":if(ShiftGameController.Instance){ShiftGameController.Instance.SetPaused(true);typeof(ShiftGameController).GetProperty("RosterOpen").SetValue(ShiftGameController.Instance,true);}break;
+                    case "roster":if(ShiftGameController.Instance)ShiftGameController.Instance.OpenRoster();break;
+                    case "levels":if(ShiftGameController.Instance)ShiftGameController.Instance.OpenLevelMenu();break;
                     case "close-menu":if(ShiftGameController.Instance)ShiftGameController.Instance.CloseMenus();break;
                     case "reset-render":UnityEngine.Rendering.Universal.UniversalRenderPipelineDebugDisplaySettings.Instance.Reset();break;
                 }
@@ -65,15 +72,9 @@ namespace ShiftGame.Editor
         public static void Setup()
         {
             if(EditorApplication.isPlaying)throw new InvalidOperationException("Stop Play before setting up scene.");
-            if(File.Exists(ScenePath))EditorSceneManager.OpenScene(ScenePath);
-            else
-            {
-                var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-                var root=new GameObject("SHIFT • The Fivefold Path");
-                root.AddComponent<ShiftGameController>();root.AddComponent<ShiftHUD>();
-                var cam=new GameObject("Main Camera");cam.tag="MainCamera";cam.AddComponent<Camera>();cam.AddComponent<AudioListener>();
-                EditorSceneManager.SaveScene(scene,ScenePath);
-            }
+            EnsureScene(ScenePath,0);
+            EnsureScene(ChallengePath,1);
+            EditorSceneManager.OpenScene(ScenePath);
             Directory.CreateDirectory("Assets/ShiftGame/Resources/ShaderAnchors");
             foreach(string shaderName in new[]{"Universal Render Pipeline/Lit","Universal Render Pipeline/Unlit"})
             {
@@ -86,20 +87,40 @@ namespace ShiftGame.Editor
             if(lowRes!=null && lowRes.CanWrite)lowRes.SetValue(view,false);
             PlayerSettings.companyName="Fivefold Studio";PlayerSettings.productName="SHIFT — The Fivefold Path";
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone,"com.fivefold.shift");
-            PlayerSettings.bundleVersion="0.1.0";
+            PlayerSettings.bundleVersion="0.2.0";
             PlayerSettings.defaultScreenWidth=1600;PlayerSettings.defaultScreenHeight=900;
             PlayerSettings.fullScreenMode=FullScreenMode.FullScreenWindow;
             PlayerSettings.runInBackground=true;
-            EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
+            EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true),new EditorBuildSettingsScene(ChallengePath,true)};
             AssetDatabase.SaveAssets();
             EditorApplication.ExecuteMenuItem("Window/General/Game");
             Debug.Log("SHIFT_SETUP_COMPLETE");
         }
+        static void EnsureScene(string path,int index)
+        {
+            if(File.Exists(path))EditorSceneManager.OpenScene(path);
+            else
+            {
+                var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+                var root=new GameObject("SHIFT • The Fivefold Path");
+                root.AddComponent<ShiftGameController>();root.AddComponent<ShiftHUD>();
+                var cam=new GameObject("Main Camera");cam.tag="MainCamera";cam.AddComponent<Camera>();cam.AddComponent<AudioListener>();
+                EditorSceneManager.SaveScene(scene,path);
+            }
+            var controller=UnityEngine.Object.FindFirstObjectByType<ShiftGameController>();
+            controller.LevelIndex=index;
+            EditorUtility.SetDirty(controller);
+            EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
+        }
+        [MenuItem("SHIFT/Open Tutorial")]
+        public static void OpenTutorial(){if(!EditorApplication.isPlaying)EditorSceneManager.OpenScene(ScenePath);}
+        [MenuItem("SHIFT/Open Convergence")]
+        public static void OpenChallenge(){if(!EditorApplication.isPlaying)EditorSceneManager.OpenScene(ChallengePath);}
         public static void Build(string destination)
         {
             if(EditorApplication.isPlaying)throw new InvalidOperationException("Stop Play before building.");
             Directory.CreateDirectory(Path.GetDirectoryName(destination));
-            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=destination,target=BuildTarget.StandaloneOSX,options=BuildOptions.None});
+            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath,ChallengePath},locationPathName=destination,target=BuildTarget.StandaloneOSX,options=BuildOptions.None});
             File.WriteAllText("Temp/shift-build-result.txt",report.summary.result+"\nErrors: "+report.summary.totalErrors+"\nSize: "+report.summary.totalSize);
             if(report.summary.result!=BuildResult.Succeeded)throw new Exception("Build failed: "+report.summary.result);
         }

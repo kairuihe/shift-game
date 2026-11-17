@@ -12,11 +12,19 @@ namespace ShiftGame
         public bool Mandatory;
         public bool IsAlive { get { return Health>0 && gameObject.activeSelf; } }
         public static int AliveCount { get { int count=0;foreach(var e in FindObjectsByType<ShiftEnemy>(FindObjectsSortMode.None))if(e.IsAlive)count++;return count; } }
-        public bool IsTelegraphing { get { return windup>0; } }
+        public bool IsTelegraphing { get { return windup>0 || burstShots>0; } }
+        public bool IsChallengeEnemy { get; private set; }
+        public float Damage { get; private set; }
+        public float MoveSpeed { get; private set; }
+        public bool IsRushing { get { return rushRemaining>0; } }
+        public int BurstShotsRemaining { get { return burstShots; } }
+        public Vector3 LockedAttackDirection { get { return rushDirection; } }
         Transform visual, healthFill, telegraph;
-        Vector3 home,attackTarget;
-        float nextAttack,windup,hitFlash,phase;
-        bool initialized;
+        LineRenderer warningDirection;
+        Vector3 home,attackTarget,rushDirection;
+        float nextAttack,windup,hitFlash,phase,rushRemaining,burstTimer;
+        int burstShots;
+        bool initialized,rushHit;
         Renderer[] renderers;
         Color[] baseColors;
         struct State {public Vector3 Position;public float Health,NextAttack,Windup;public bool Active;}
@@ -30,7 +38,15 @@ namespace ShiftGame
         void Initialize()
         {
             if(initialized)return;initialized=true;home=transform.position;phase=UnityEngine.Random.Range(0,6.28f);
-            MaxHealth=Kind==EnemyKind.Turtle?80:Kind==EnemyKind.Plant?65:Kind==EnemyKind.Guard?100:70;Health=MaxHealth;
+            IsChallengeEnemy=ShiftGameController.Instance&&ShiftGameController.Instance.IsChallenge;
+            MaxHealth=IsChallengeEnemy?(Kind==EnemyKind.Turtle?130:Kind==EnemyKind.Plant?100:Kind==EnemyKind.Guard?160:110)
+                :(Kind==EnemyKind.Turtle?80:Kind==EnemyKind.Plant?65:Kind==EnemyKind.Guard?100:70);
+            Health=MaxHealth;
+            Damage=IsChallengeEnemy?(Kind==EnemyKind.Turtle?28:Kind==EnemyKind.Plant?22:Kind==EnemyKind.Guard?26:20)
+                :(Kind==EnemyKind.Turtle?18:Kind==EnemyKind.Guard?20:16);
+            MoveSpeed=IsChallengeEnemy?(Kind==EnemyKind.Turtle?2.6f:Kind==EnemyKind.Guard?3.8f:Kind==EnemyKind.Spitter?2.5f:0)
+                :(Kind==EnemyKind.Turtle?2f:Kind==EnemyKind.Guard?3.1f:Kind==EnemyKind.Spitter?1.8f:0);
+            if(IsChallengeEnemy)DetectionRange=13;
             nextAttack=Time.time+1f;
             var collider=gameObject.AddComponent<CapsuleCollider>();collider.center=Vector3.up*.7f;collider.height=1.4f;collider.radius=.56f;
             visual=new GameObject("Cartoon enemy").transform;visual.SetParent(transform,false);
@@ -40,7 +56,10 @@ namespace ShiftGame
             var ring=new GameObject("Attack warning");telegraph=ring.transform;telegraph.SetParent(transform,false);
             var line=ring.AddComponent<LineRenderer>();line.useWorldSpace=false;line.loop=true;line.positionCount=40;
             line.startWidth=line.endWidth=.085f;line.sharedMaterial=ShiftVisual.Material(new Color(1,.26f,.18f),true);
-            for(int i=0;i<40;i++){float a=i/40f*Mathf.PI*2;line.SetPosition(i,new Vector3(Mathf.Cos(a)*1.8f,.08f,Mathf.Sin(a)*1.8f));}
+            float warningRadius=IsChallengeEnemy?(Kind==EnemyKind.Plant?3.1f:Kind==EnemyKind.Guard?2.4f:1.3f):1.8f;
+            for(int i=0;i<40;i++){float a=i/40f*Mathf.PI*2;line.SetPosition(i,new Vector3(Mathf.Cos(a)*warningRadius,.08f,Mathf.Sin(a)*warningRadius));}
+            warningDirection=ShiftVisual.Line("Committed attack direction",transform,new Color(1,.46f,.15f),.1f);
+            warningDirection.useWorldSpace=false;warningDirection.enabled=false;
             ring.SetActive(false);
             renderers=visual.GetComponentsInChildren<Renderer>();baseColors=new Color[renderers.Length];
             for(int i=0;i<renderers.Length;i++)baseColors[i]=renderers[i].material.color;
@@ -52,40 +71,123 @@ namespace ShiftGame
             var player=game.Player;
             Vector3 delta=player.transform.position-transform.position;delta.y=0;
             float distance=delta.magnitude;
-            if(windup>0)
+            if(rushRemaining>0)
+            {
+                rushRemaining=Mathf.Max(0,rushRemaining-Time.deltaTime);
+                if(!rushHit&&distance<1.5f&&Mathf.Abs(player.transform.position.y-transform.position.y)<1.7f&&HasSight(player))
+                {player.TakeDamage(Damage);rushHit=true;}
+                if(!Move(rushDirection,11f*Time.deltaTime))rushRemaining=0;
+                visual.rotation=Quaternion.LookRotation(rushDirection);
+                if(rushRemaining<=0){ShowWarning(false);nextAttack=Time.time+2f;}
+            }
+            else if(burstShots>0)
+            {
+                burstTimer-=Time.deltaTime;
+                ShowWarning(true);DrawCommittedDirection();
+                if(burstTimer<=0)
+                {
+                    FireSpitter(true);burstShots--;ShowWarning(false);nextAttack=Time.time+2.15f;
+                }
+            }
+            else if(windup>0)
             {
                 windup-=Time.deltaTime;
-                telegraph.gameObject.SetActive(true);
+                ShowWarning(true);
                 float pulse=1+Mathf.Sin(Time.time*25)*.035f;telegraph.localScale=Vector3.one*pulse;
-                if(windup<=0){ResolveAttack(player);telegraph.gameObject.SetActive(false);nextAttack=Time.time+(Kind==EnemyKind.Turtle?2.1f:Kind==EnemyKind.Spitter?2.3f:1.6f);}
+                if(windup<=0)
+                {
+                    ShowWarning(false);ResolveAttack(player);
+                    nextAttack=Time.time+(IsChallengeEnemy?(Kind==EnemyKind.Plant?1.2f:Kind==EnemyKind.Guard?1.25f:2f)
+                        :(Kind==EnemyKind.Turtle?2.1f:Kind==EnemyKind.Spitter?2.3f:1.6f));
+                }
             }
-            else if(distance<DetectionRange && Mathf.Abs(player.transform.position.y-transform.position.y)<4f)
+            else if(distance<DetectionRange&&Mathf.Abs(player.transform.position.y-transform.position.y)<4f)
             {
                 bool clear=HasSight(player);
                 if(clear)game.EnterCombat();
                 if(delta.sqrMagnitude>.05f)visual.rotation=Quaternion.Slerp(visual.rotation,Quaternion.LookRotation(delta),Time.deltaTime*8);
-                float attackRange=Kind==EnemyKind.Spitter?10f:Kind==EnemyKind.Plant?2.7f:2f;
-                if(distance<attackRange && clear && Time.time>nextAttack)
-                {windup=Kind==EnemyKind.Turtle?.85f:.6f;attackTarget=player.transform.position;ShiftAudio.Play(ShiftSound.Warning);}
-                else if(Kind!=EnemyKind.Plant && distance>attackRange*.7f)
+                float attackRange=IsChallengeEnemy?(Kind==EnemyKind.Spitter?12:Kind==EnemyKind.Turtle?7.5f:Kind==EnemyKind.Plant?3.1f:2.4f)
+                    :(Kind==EnemyKind.Spitter?10f:Kind==EnemyKind.Plant?2.7f:2f);
+                if(distance<attackRange&&clear&&Time.time>nextAttack)BeginAttack(player);
+                else if(Kind!=EnemyKind.Plant)
                 {
                     Vector3 direction=delta.normalized;
-                    if(Vector3.Distance(transform.position,home)>LeashRadius)direction=(home-transform.position).normalized;
-                    Move(direction,(Kind==EnemyKind.Turtle?2f:Kind==EnemyKind.Guard?3.1f:1.8f)*Time.deltaTime);
+                    bool beyondLeash=Vector3.Distance(transform.position,home)>LeashRadius;
+                    if(beyondLeash)direction=(home-transform.position).normalized;
+                    else if(IsChallengeEnemy&&Kind==EnemyKind.Spitter)
+                    {
+                        if(distance<5.5f)direction=-delta.normalized;
+                        else if(distance<10.5f)direction=Vector3.Cross(Vector3.up,delta.normalized)*(Mathf.Sin(phase)>0?1:-1);
+                    }
+                    if(beyondLeash||distance>attackRange*.7f||(IsChallengeEnemy&&Kind==EnemyKind.Spitter))
+                        Pursue(direction,MoveSpeed*Time.deltaTime);
                 }
             }
             else if(Kind==EnemyKind.Turtle)
             {
                 Vector3 goal=home+new Vector3(Mathf.Sin(Time.time*.5f+phase)*2.4f,0,Mathf.Cos(Time.time*.5f+phase)*1.4f);
-                Vector3 dir=goal-transform.position;dir.y=0;if(dir.sqrMagnitude>.05f){Move(dir.normalized,Time.deltaTime*1.3f);visual.rotation=Quaternion.Slerp(visual.rotation,Quaternion.LookRotation(dir),Time.deltaTime*5);}
+                Vector3 dir=goal-transform.position;dir.y=0;
+                if(dir.sqrMagnitude>.05f){Pursue(dir.normalized,Time.deltaTime*1.3f);visual.rotation=Quaternion.Slerp(visual.rotation,Quaternion.LookRotation(dir),Time.deltaTime*5);}
             }
             visual.localPosition=Vector3.up*(Mathf.Sin(Time.time*5+phase)*.035f);
-            visual.localScale=Vector3.one*(windup>0?1+Mathf.Sin(Time.time*20)*.04f:1);
+            visual.localScale=IsRushing?new Vector3(1.1f,.78f,1.2f):Vector3.one*(windup>0?1+Mathf.Sin(Time.time*20)*.04f:1);
             if(hitFlash>0)
             {
                 hitFlash-=Time.deltaTime;
                 for(int i=0;i<renderers.Length;i++)if(renderers[i])renderers[i].material.color=Color.Lerp(baseColors[i],Color.white,Mathf.Clamp01(hitFlash/.13f));
             }
+        }
+        void BeginAttack(ShiftPlayer player)
+        {
+            windup=IsChallengeEnemy?(Kind==EnemyKind.Turtle?1f:Kind==EnemyKind.Spitter?.8f:Kind==EnemyKind.Plant?.5f:.65f)
+                :(Kind==EnemyKind.Turtle?.85f:.6f);
+            attackTarget=player.transform.position;
+            if(IsChallengeEnemy&&(Kind==EnemyKind.Turtle||Kind==EnemyKind.Spitter))
+            {
+                Vector3 lead=player.Velocity;lead.y=0;attackTarget+=lead*.2f;
+                rushDirection=attackTarget-transform.position;rushDirection.y=0;
+                rushDirection=rushDirection.sqrMagnitude>.001f?rushDirection.normalized:Vector3.forward;
+            }
+            ShowWarning(true);DrawCommittedDirection();ShiftAudio.Play(ShiftSound.Warning);
+        }
+        void ShowWarning(bool visible)
+        {
+            if(telegraph)telegraph.gameObject.SetActive(visible);
+            if(warningDirection)warningDirection.enabled=visible&&IsChallengeEnemy&&(Kind==EnemyKind.Turtle||Kind==EnemyKind.Spitter);
+        }
+        void DrawCommittedDirection()
+        {
+            if(!warningDirection||!IsChallengeEnemy)return;
+            Vector3 direction=attackTarget-transform.position;direction.y=0;
+            if(direction.sqrMagnitude<.001f)direction=Vector3.forward;direction.Normalize();
+            Vector3 side=Vector3.Cross(Vector3.up,direction);
+            if(Kind==EnemyKind.Turtle)
+            {
+                warningDirection.positionCount=5;
+                warningDirection.SetPosition(0,Vector3.up*.09f-side*.65f);
+                warningDirection.SetPosition(1,Vector3.up*.09f+direction*7.2f-side*.65f);
+                warningDirection.SetPosition(2,Vector3.up*.09f+direction*7.2f+side*.65f);
+                warningDirection.SetPosition(3,Vector3.up*.09f+side*.65f);
+                warningDirection.SetPosition(4,Vector3.up*.09f-side*.65f);
+            }
+            else if(Kind==EnemyKind.Spitter)
+            {
+                float angle=burstShots>0?14:0;
+                warningDirection.positionCount=4;
+                warningDirection.SetPosition(0,Vector3.up*.09f+Quaternion.AngleAxis(-angle,Vector3.up)*direction*11);
+                warningDirection.SetPosition(1,Vector3.up*.09f);
+                warningDirection.SetPosition(2,Vector3.up*.09f+Quaternion.AngleAxis(angle,Vector3.up)*direction*11);
+                warningDirection.SetPosition(3,Vector3.up*.09f);
+            }
+        }
+        void Pursue(Vector3 direction,float distance)
+        {
+            if(Move(direction,distance)||!IsChallengeEnemy)return;
+            // Stronger enemies can step around cover, while every alternative still
+            // uses the same wall and cliff checks as straight movement.
+            float side=Mathf.Sin(phase)>0?1:-1;
+            if(!Move(Quaternion.AngleAxis(45*side,Vector3.up)*direction,distance))
+                Move(Quaternion.AngleAxis(-45*side,Vector3.up)*direction,distance);
         }
         bool HasSight(ShiftPlayer player)
         {
@@ -93,10 +195,10 @@ namespace ShiftGame
                 return hit.transform==player.transform||hit.transform.IsChildOf(player.transform);
             return true;
         }
-        void Move(Vector3 direction,float distance)
+        bool Move(Vector3 direction,float distance)
         {
             direction.y=0;
-            if(direction.sqrMagnitude<.0001f||distance<=0)return;
+            if(direction.sqrMagnitude<.0001f||distance<=0)return false;
             direction.Normalize();
             Vector3 next=transform.position+direction*distance;
             // A cast may return our own capsule before a wall, so inspect every hit.
@@ -105,13 +207,13 @@ namespace ShiftGame
             foreach(var obstruction in obstructions)
             {
                 if(!obstruction.collider||obstruction.transform==transform||obstruction.transform.IsChildOf(transform))continue;
-                return;
+                return false;
             }
             // A downward ray starts above the enemy's head. Its first hit is commonly
             // our own capsule, not terrain. Filter all actors before selecting ground.
             // Also require support under the leading edge so pursuit cannot cross a void.
-            if(!TryGround(next,out var ground)||!TryGround(next+direction*.35f,out _))return;
-            transform.position=new Vector3(next.x,ground.point.y,next.z);
+            if(!TryGround(next,out var ground)||!TryGround(next+direction*.35f,out _))return false;
+            transform.position=new Vector3(next.x,ground.point.y,next.z);return true;
         }
         bool TryGround(Vector3 point,out RaycastHit ground)
         {
@@ -129,15 +231,34 @@ namespace ShiftGame
         {
             if(Kind==EnemyKind.Spitter)
             {
-                Vector3 origin=transform.position+Vector3.up;
-                Vector3 direction=(player.transform.position+Vector3.up*.8f-origin).normalized;
-                ShiftProjectile.Fire(origin+direction*.65f,direction,16,15,8.5f,new Color(1,.35f,.23f),true,false);
+                if(!IsChallengeEnemy)attackTarget=player.transform.position;
+                FireSpitter(false);
+                if(IsChallengeEnemy)
+                {
+                    burstShots=1;burstTimer=.7f;attackTarget=player.transform.position;
+                    ShowWarning(true);DrawCommittedDirection();
+                }
                 return;
             }
-            float range=Kind==EnemyKind.Plant?2.9f:2.25f;
-            if(Vector3.Distance(player.transform.position+Vector3.up*.7f,transform.position+Vector3.up*.7f)<range && HasSight(player))
-                player.TakeDamage(Kind==EnemyKind.Guard?20:Kind==EnemyKind.Turtle?18:16);
-            ShiftVisual.Slash(transform.position+Vector3.up*.6f,visual.forward,new Color(1,.27f,.2f),range,false);
+            if(IsChallengeEnemy&&Kind==EnemyKind.Turtle)
+            {
+                rushRemaining=.65f;rushHit=false;ShiftAudio.Play(ShiftSound.EnemyRush);return;
+            }
+            float range=IsChallengeEnemy?(Kind==EnemyKind.Plant?3.2f:2.55f):(Kind==EnemyKind.Plant?2.9f:2.25f);
+            if(Vector3.Distance(player.transform.position+Vector3.up*.7f,transform.position+Vector3.up*.7f)<range&&HasSight(player))player.TakeDamage(Damage);
+            ShiftVisual.Slash(transform.position+Vector3.up*.6f,visual.forward,new Color(1,.27f,.2f),range,IsChallengeEnemy);
+        }
+        void FireSpitter(bool fan)
+        {
+            Vector3 origin=transform.position+Vector3.up;
+            Vector3 direction=(attackTarget+Vector3.up*.8f-origin).normalized;
+            int shots=fan?3:1;
+            for(int i=0;i<shots;i++)
+            {
+                Vector3 aim=Quaternion.AngleAxis(fan?(i-1)*14:0,Vector3.up)*direction;
+                ShiftProjectile.Fire(origin+aim*.65f,aim,Damage,IsChallengeEnemy?18:15,IsChallengeEnemy?10.5f:8.5f,new Color(1,.35f,.23f),true,false);
+            }
+            ShiftAudio.Play(ShiftSound.Shot);
         }
         public void ReceiveDamage(float amount,Vector3 source,bool heavy)
         {
@@ -147,7 +268,7 @@ namespace ShiftGame
             ShiftVisual.FloatingText(transform.position+Vector3.up*1.8f,Mathf.RoundToInt(amount).ToString(),heavy?new Color(1,.81f,.3f):Color.white);
             ShiftVisual.Burst(transform.position+Vector3.up*.7f,new Color(1,.7f,.25f),heavy?10:5);
             if(heavy && Kind!=EnemyKind.Plant)
-            {Vector3 dir=transform.position-source;dir.y=0;Move(dir.normalized,.35f);windup=0;telegraph.gameObject.SetActive(false);}
+            {Vector3 dir=transform.position-source;dir.y=0;Move(dir.normalized,.35f);windup=0;rushRemaining=0;burstShots=0;ShowWarning(false);nextAttack=Mathf.Max(nextAttack,Time.time+.6f);}
             if(Health<=0)
             {
                 int count=Kind==EnemyKind.Guard?4:3;
@@ -163,8 +284,8 @@ namespace ShiftGame
         public void RestoreState(object state)
         {
             if(!(state is State s))return;
-            transform.position=s.Position;Health=s.Health;gameObject.SetActive(s.Active);nextAttack=Time.time+s.NextAttack;windup=0;hitFlash=.01f;
-            if(telegraph)telegraph.gameObject.SetActive(false);if(healthFill)healthFill.localScale=new Vector3(.95f*Health/MaxHealth,.72f,1.1f);
+            transform.position=s.Position;Health=s.Health;gameObject.SetActive(s.Active);nextAttack=Time.time+s.NextAttack;windup=0;rushRemaining=0;burstShots=0;hitFlash=.01f;
+            ShowWarning(false);if(healthFill)healthFill.localScale=new Vector3(.95f*Health/MaxHealth,.72f,1.1f);
         }
         void BuildVisual()
         {
@@ -230,13 +351,37 @@ namespace ShiftGame
         Vector3 direction;
         float damage,range,speed,travelled;
         bool hostile,heavy;
+        int style;
         Color color;
-        public static void Fire(Vector3 origin,Vector3 direction,float damage,float range,float speed,Color color,bool hostile,bool heavy)
+        public bool IsHostile {get{return hostile;}}
+        public bool IsHeavy {get{return heavy;}}
+        public float Damage {get{return damage;}}
+        public static void Fire(Vector3 origin,Vector3 direction,float damage,float range,float speed,Color color,bool hostile,bool heavy,int weaponStyle=-1)
         {
-            var go=new GameObject(hostile?"Enemy bolt":"Hero shot");go.transform.position=origin;
-            var p=go.AddComponent<ShiftProjectile>();p.direction=direction.normalized;p.damage=damage;p.range=range;p.speed=speed;p.color=color;p.hostile=hostile;p.heavy=heavy;
-            ShiftVisual.Part("Bolt",PrimitiveType.Sphere,go.transform,Vector3.zero,Vector3.one*(heavy?.28f:.18f),color,true);
-            var trail=go.AddComponent<TrailRenderer>();trail.time=.13f;trail.startWidth=heavy?.18f:.11f;trail.endWidth=.01f;trail.material=ShiftVisual.Material(color,true);trail.startColor=color;trail.endColor=new Color(color.r,color.g,color.b,0);
+            var go=new GameObject(hostile?"Enemy bolt":"Hero shot");go.transform.position=origin;go.transform.rotation=Quaternion.LookRotation(direction);
+            var p=go.AddComponent<ShiftProjectile>();p.direction=direction.normalized;p.damage=damage;p.range=range;p.speed=speed;p.color=color;p.hostile=hostile;p.heavy=heavy;p.style=weaponStyle;
+            if(weaponStyle==3)
+            {
+                float size=heavy?1.65f:1;
+                ShiftVisual.Part("Arrow shaft",PrimitiveType.Cube,go.transform,Vector3.zero,new Vector3(.055f,.055f,.65f)*size,Color.Lerp(color,Color.white,.5f),true);
+                ShiftVisual.Part("Element arrowhead",PrimitiveType.Sphere,go.transform,new Vector3(0,0,.38f)*size,new Vector3(.16f,.16f,.32f)*size,color,true);
+                for(int i=-1;i<=1;i+=2)
+                {
+                    var feather=ShiftVisual.Part("Arrow flight",PrimitiveType.Cube,go.transform,new Vector3(i*.08f,0,-.24f)*size,new Vector3(.18f,.035f,.2f)*size,color,true);
+                    feather.transform.localRotation=Quaternion.Euler(0,-i*28,0);
+                }
+            }
+            else
+            {
+                ShiftVisual.Part("Bolt",PrimitiveType.Sphere,go.transform,Vector3.zero,Vector3.one*(heavy?.46f:.18f),color,true);
+                if(heavy)
+                {
+                    var orbit=ShiftVisual.Line("Charged catalyst halo",go.transform,Color.Lerp(color,Color.white,.65f),.06f);
+                    orbit.useWorldSpace=false;orbit.loop=true;orbit.positionCount=24;
+                    for(int i=0;i<24;i++){float a=i/24f*Mathf.PI*2;orbit.SetPosition(i,new Vector3(Mathf.Cos(a)*.34f,Mathf.Sin(a)*.34f,0));}
+                }
+            }
+            var trail=go.AddComponent<TrailRenderer>();trail.time=heavy?.26f:.13f;trail.startWidth=heavy?.3f:.10f;trail.endWidth=.01f;trail.material=ShiftVisual.Material(color,true);trail.startColor=color;trail.endColor=new Color(color.r,color.g,color.b,0);
         }
         void Update()
         {
@@ -256,9 +401,12 @@ namespace ShiftGame
                     foreach(var c in hit.collider.GetComponentsInParent<MonoBehaviour>())if(c is IShiftDamageable t){target=t;break;}
                     if(target!=null)target.ReceiveDamage(damage,transform.position-direction,heavy);
                 }
-                ShiftVisual.Burst(hit.point,color,5);Destroy(gameObject);return;
+                ShiftVisual.Burst(hit.point,color,heavy?14:5);
+                if(heavy)ShiftVisual.Shockwave(hit.point,color,.55f);
+                Destroy(gameObject);return;
             }
             transform.position+=direction*step;travelled+=step;
+            if(style==4)transform.Rotate(Vector3.forward,Time.deltaTime*(heavy?280:150),Space.Self);
             if(travelled>range)Destroy(gameObject);
         }
     }

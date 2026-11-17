@@ -26,15 +26,21 @@ namespace ShiftGame
         public Vector3 LastGroundPosition { get { return lastGroundPosition; } }
         public bool IsInvulnerable { get { return Time.time<invulnerableUntil; } }
         public bool IsCharging { get { return charging; } }
+        public bool ChargeReady { get { return charging && Charge01>=.999f; } }
+        public bool LastAttackWasHeavy { get; private set; }
+        public float AttackAnimationRemaining { get { return attackAnim; } }
+        public bool ChargeEffectsVisible { get { return chargeEffects && chargeEffects.Visible; } }
         ShiftGameController game;
         Transform visualRoot;
         GameObject[] models=new GameObject[5];
-        Transform[] rightArms=new Transform[5], leftArms=new Transform[5], rightLegs=new Transform[5], leftLegs=new Transform[5];
+        Transform[] rightArms=new Transform[5], leftArms=new Transform[5], rightLegs=new Transform[5], leftLegs=new Transform[5], weapons=new Transform[5];
+        Vector3[] rightArmPosition=new Vector3[5],leftArmPosition=new Vector3[5];
+        ShiftChargeEffects chargeEffects;
         Quaternion[] rightArmBase=new Quaternion[5],leftArmBase=new Quaternion[5],rightLegBase=new Quaternion[5],leftLegBase=new Quaternion[5];
         float[] attackReady=new float[5];
-        float[] lastCombat=new float[5];
         float vertical, chargeStart, attackAnim, invulnerableUntil, groundGrace, jumpBuffer;
-        bool charging;
+        bool charging,chargeReadySound,chargeStartSound;
+        float attackDuration=.28f;
         float moveAmount;
         LineRenderer aimLine,aimRing;
         Transform groundRing;
@@ -64,6 +70,9 @@ namespace ShiftGame
                 foreach(var col in models[i].GetComponentsInChildren<Collider>()) Destroy(col);
                 ShiftVisual.FixMaterials(models[i]);
                 rightArms[i]=FindPart(models[i].transform,"ArmR"); leftArms[i]=FindPart(models[i].transform,"ArmL");
+                weapons[i]=FindPart(models[i].transform,"Weapon");
+                rightArmPosition[i]=rightArms[i]?rightArms[i].localPosition:Vector3.zero;
+                leftArmPosition[i]=leftArms[i]?leftArms[i].localPosition:Vector3.zero;
                 rightLegs[i]=FindPart(models[i].transform,"LegR"); leftLegs[i]=FindPart(models[i].transform,"LegL");
                 rightArmBase[i]=rightArms[i]?rightArms[i].localRotation:Quaternion.identity;
                 leftArmBase[i]=leftArms[i]?leftArms[i].localRotation:Quaternion.identity;
@@ -78,17 +87,16 @@ namespace ShiftGame
             var lr=ring.AddComponent<LineRenderer>(); lr.useWorldSpace=false; lr.loop=true; lr.positionCount=48;
             lr.startWidth=lr.endWidth=.065f; ringMat=ShiftVisual.Material(Definition.Color,true); lr.sharedMaterial=ringMat;
             for(int i=0;i<48;i++){float a=i*Mathf.PI*2/48;lr.SetPosition(i,new Vector3(Mathf.Cos(a)*.53f,.04f,Mathf.Sin(a)*.53f));}
+            var energy=new GameObject("Weapon charge effects");energy.transform.SetParent(transform,false);
+            chargeEffects=energy.AddComponent<ShiftChargeEffects>();chargeEffects.Initialize();
             lastGroundPosition=transform.position;
         }
         void Update()
         {
-            if(!game || game.Paused || game.Won) { if(aimLine) {aimLine.enabled=false;aimRing.enabled=false;} return; }
-            for(int i=0;i<5;i++)
-            {
-                Cooldowns[i]=Mathf.Max(0,Cooldowns[i]-Time.deltaTime);
-                if(Time.time-lastCombat[i]>7f)
-                    game.Progress[i].Health=Mathf.Min(ShiftGameController.Heroes[i].BaseHealth+game.Progress[i].HealthLevel*20,game.Progress[i].Health+Time.deltaTime*4f);
-            }
+            if(!game || game.Paused || game.Won)
+            { CancelCharge();IsAiming=false;if(aimLine){aimLine.enabled=false;aimRing.enabled=false;}return; }
+            // Health changes only through explicit damage, paid upgrades or checkpoint restoration.
+            for(int i=0;i<5;i++)Cooldowns[i]=Mathf.Max(0,Cooldowns[i]-Time.deltaTime);
             HandleMovement();
             HandleCombat();
             if(Time.time>nextScan){ScanInteractions();nextScan=Time.time+.12f;}
@@ -96,6 +104,7 @@ namespace ShiftGame
             if(kb!=null && kb.eKey.wasPressedThisFrame)UseAbility();
             if(kb!=null && kb.fKey.wasPressedThisFrame && nearbyInteraction is IShiftInteractable interaction)interaction.Interact(this);
             Animate();
+            UpdateChargeEffects();
             if(transform.position.y < -12f) game.Respawn();
         }
         void HandleMovement()
@@ -153,20 +162,26 @@ namespace ShiftGame
                 {var aim=ray.GetPoint(distance)-transform.position;aim.y=0;if(aim.sqrMagnitude>.2f)AimDirection=aim.normalized;}
             }
             if(IsAiming || charging)facing=AimDirection;
-            if(mouse.leftButton.wasPressedThisFrame){charging=true;chargeStart=Time.time;}
+            if(mouse.leftButton.wasPressedThisFrame)
+            {charging=true;chargeStart=Time.time;chargeReadySound=false;chargeStartSound=false;}
             if(charging && mouse.leftButton.wasReleasedThisFrame)
-            {bool heavy=Time.time-chargeStart>=.45f;float strength=Charge01;charging=false;Attack(heavy,strength);}
+            {
+                bool heavy=Time.time-chargeStart>=.45f;float strength=Charge01;
+                CancelCharge();Attack(heavy,strength);
+            }
             DrawAim(IsAiming||charging);
         }
         public bool Attack(bool heavy=false,float charge=1f)
         {
             if(!game || game.Paused || Time.time<attackReady[CurrentIndex])return false;
+            if(charging)CancelCharge();
             attackReady[CurrentIndex]=Time.time+Definition.AttackInterval*(heavy?1.25f:1);
-            lastCombat[CurrentIndex]=Time.time;
-            attackAnim=.28f;
+            LastAttackWasHeavy=heavy;
+            attackDuration=heavy?(CurrentIndex==0?.64f:.54f):.26f;
+            attackAnim=attackDuration;
             facing=AimDirection;
             visualRoot.rotation=Quaternion.LookRotation(facing);
-            float damage=WeaponDamage*(heavy?Mathf.Lerp(1.5f,2.3f,charge):1f);
+            float damage=WeaponDamage*(heavy?Mathf.Lerp(1.5f,2.3f,Mathf.Clamp01(charge)):1f);
             float range=Definition.Range+(heavy&&CurrentIndex<3?.65f:0f);
             if(CurrentIndex<3)
             {
@@ -181,12 +196,19 @@ namespace ShiftGame
                     target.ReceiveDamage(damage,transform.position,heavy);hitAny=true;
                 }
                 ShiftVisual.Slash(transform.position+Vector3.up*.9f,facing,Definition.Color,range,heavy);
-                ShiftAudio.Play(hitAny?ShiftSound.Hit:ShiftSound.Swing);
+                ShiftAudio.Play(heavy?ShiftSound.HeavyRelease:hitAny?ShiftSound.Hit:ShiftSound.Swing);
             }
             else
             {
-                ShiftProjectile.Fire(transform.position+Vector3.up*1.05f+facing*.55f,facing,damage,range,CurrentIndex==3?24f:16f,Definition.Color,false,heavy);
-                ShiftAudio.Play(ShiftSound.Shot);
+                ShiftProjectile.Fire(transform.position+Vector3.up*1.05f+facing*.55f,facing,damage,range,CurrentIndex==3?24f:16f,Definition.Color,false,heavy,CurrentIndex);
+                ShiftAudio.Play(heavy?ShiftSound.HeavyRelease:ShiftSound.Shot);
+            }
+            if(heavy)
+            {
+                Vector3 source=weapons[CurrentIndex]?weapons[CurrentIndex].position:transform.position+Vector3.up;
+                ShiftVisual.Burst(source,Color.Lerp(Definition.Color,Color.white,.35f),14);
+                ShiftVisual.Shockwave(transform.position+Vector3.up*.05f,Definition.Color,.95f);
+                if(Camera.main&&Camera.main.TryGetComponent<ShiftCamera>(out var camera))camera.Shake(.055f);
             }
             return true;
         }
@@ -234,8 +256,8 @@ namespace ShiftGame
         public void SwitchHero(int index)
         {
             if(index<0||index>4||!models[index])return;
-            models[CurrentIndex].SetActive(false);CurrentIndex=index;models[index].SetActive(true);
-            charging=false;
+            CancelCharge();ResetPose(CurrentIndex);attackAnim=0;
+            models[CurrentIndex].SetActive(false);CurrentIndex=index;models[index].SetActive(true);ResetPose(CurrentIndex);
             ringMat.color=Definition.Color;
             ShiftVisual.Burst(transform.position+Vector3.up*.6f,Definition.Color,7);
             ShiftAudio.Play(ShiftSound.Switch);
@@ -243,6 +265,7 @@ namespace ShiftGame
         }
         public void Teleport(Vector3 position,bool preserveVelocity=false)
         {
+            CancelCharge();
             Controller.enabled=false;transform.position=position;Controller.enabled=true;
             if(!preserveVelocity){vertical=0;Velocity=Vector3.zero;}
             standingOn=null;groundGrace=0;jumpBuffer=0;
@@ -252,7 +275,7 @@ namespace ShiftGame
         {
             if(game.Paused||game.Won||IsInvulnerable)return;
             game.Progress[CurrentIndex].Health=Mathf.Max(0,Health-amount);
-            lastCombat[CurrentIndex]=Time.time;invulnerableUntil=Time.time+.65f;
+            invulnerableUntil=Time.time+.65f;
             ShiftVisual.Burst(transform.position+Vector3.up,new Color(1,.25f,.22f),7);
             ShiftVisual.FloatingText(transform.position+Vector3.up*2,"−"+Mathf.RoundToInt(amount),new Color(1,.3f,.3f));
             ShiftAudio.Play(ShiftSound.Hurt);
@@ -261,16 +284,82 @@ namespace ShiftGame
         }
         public void Heal(float amount){game.Progress[CurrentIndex].Health=Mathf.Min(MaxHealth,Health+amount);}
         public void AddCoins(int amount){game.Coins+=amount;ShiftAudio.Play(ShiftSound.Coin);}
+        public void CancelCharge()
+        {
+            bool hadCharge=charging;charging=false;chargeReadySound=false;chargeStartSound=false;
+            if(chargeEffects)chargeEffects.Hide();
+            if(hadCharge)ResetPose(CurrentIndex);
+        }
+        void OnDisable(){CancelCharge();}
+        void OnApplicationFocus(bool focused){if(!focused)CancelCharge();}
+        void ResetPose(int index)
+        {
+            if(rightArms[index]){rightArms[index].localRotation=rightArmBase[index];rightArms[index].localPosition=rightArmPosition[index];}
+            if(leftArms[index]){leftArms[index].localRotation=leftArmBase[index];leftArms[index].localPosition=leftArmPosition[index];}
+            if(models[index]){models[index].transform.localPosition=Vector3.zero;models[index].transform.localRotation=Quaternion.identity;}
+        }
+        void UpdateChargeEffects()
+        {
+            if(!charging||Time.time-chargeStart<.12f){if(chargeEffects)chargeEffects.Hide();return;}
+            if(!chargeStartSound){chargeStartSound=true;ShiftAudio.Play(ShiftSound.ChargeStart);}
+            if(ChargeReady&&!chargeReadySound){chargeReadySound=true;ShiftAudio.Play(ShiftSound.ChargeReady);}
+            if(chargeEffects)chargeEffects.Show(Charge01,Definition.Color,CurrentHero,
+                weapons[CurrentIndex]?weapons[CurrentIndex]:rightArms[CurrentIndex],rightArms[CurrentIndex],leftArms[CurrentIndex],visualRoot.forward);
+        }
         void Animate()
         {
             attackAnim=Mathf.Max(0,attackAnim-Time.deltaTime);
             float stride=Mathf.Sin(Time.time*MoveSpeed*2.4f)*moveAmount;
-            float attack=attackAnim>0?Mathf.Sin((1-attackAnim/.28f)*Mathf.PI)*95:0;
-            if(rightArms[CurrentIndex])rightArms[CurrentIndex].localRotation=rightArmBase[CurrentIndex]*Quaternion.Euler(stride*18f-attack,0,-attack*.3f);
-            if(leftArms[CurrentIndex])leftArms[CurrentIndex].localRotation=leftArmBase[CurrentIndex]*Quaternion.Euler(-stride*23f,0,charging?-25:0);
+            Vector3 right=new Vector3(stride*18,0,0),left=new Vector3(-stride*23,0,0);
+            Vector3 rightOffset=Vector3.zero,leftOffset=Vector3.zero,bodyOffset=Vector3.up*Mathf.Abs(stride)*.06f,bodyEuler=Vector3.zero;
+            if(charging)
+            {
+                float amount=Mathf.SmoothStep(0,1,Charge01),pose=Mathf.SmoothStep(0,1,Mathf.Clamp01((Time.time-chargeStart)/.22f));
+                float power=Mathf.Lerp(.5f,1,amount)*pose;
+                switch(CurrentHero)
+                {
+                    case HeroId.Shade:
+                        right=new Vector3(72,-42,-34)*power;left=new Vector3(38,16,30)*power;
+                        bodyEuler=new Vector3(8,-24,0)*power;bodyOffset.y-=.09f*power;break;
+                    case HeroId.Halo:
+                        right=new Vector3(24,-18,-40)*power;left=new Vector3(-34,0,27)*power;
+                        rightOffset.z=-.26f*power;bodyEuler.y=-14*power;bodyOffset.y-=.06f*power;break;
+                    case HeroId.Iris:
+                        right=new Vector3(32,-33,-42)*power;left=new Vector3(-38,34,25)*power;
+                        rightOffset.z=-.36f*power;leftOffset.z=.12f*power;bodyEuler.y=-25*power;bodyOffset.y-=.08f*power;break;
+                    case HeroId.Flora:
+                        right=new Vector3(-82,0,-14)*power;left=new Vector3(-72,20,53)*power;
+                        rightOffset.z=.16f*power;leftOffset.z=-.27f*power;bodyEuler.y=-16*power;break;
+                    case HeroId.Tempo:
+                        right=new Vector3(-78,26,-23)*power;left=new Vector3(-78,-26,23)*power;
+                        bodyOffset.y+=.04f*power;break;
+                }
+                if(ChargeReady)bodyOffset.y+=Mathf.Sin(Time.time*28)*.012f;
+            }
+            else if(attackAnim>0)
+            {
+                float phase=1-attackAnim/attackDuration;
+                float strike=Mathf.Sin(Mathf.Pow(phase,LastAttackWasHeavy?.6f:1f)*Mathf.PI);
+                float strength=LastAttackWasHeavy?1.5f:1;
+                right=new Vector3(-95*strike*strength,0,-25*strike);left=new Vector3(-30*strike,0,15*strike);
+                switch(CurrentHero)
+                {
+                    case HeroId.Shade:bodyEuler.y=32*strike*strength;right.y=35*strike;break;
+                    case HeroId.Halo:rightOffset.z=.33f*strike*strength;bodyOffset.z=.11f*strike*strength;break;
+                    case HeroId.Iris:rightOffset.z=.42f*strike*strength;leftOffset.z=.2f*strike;bodyEuler.y=16*strike;break;
+                    case HeroId.Flora:
+                        right=new Vector3(-82,0,-14)*strike;left=new Vector3(-40,-25,15)*strike;
+                        leftOffset.z=.2f*strike*strength;bodyOffset.z=-.09f*strike*strength;break;
+                    case HeroId.Tempo:
+                        right=new Vector3(-95,22,-28)*strike;left=new Vector3(-95,-22,28)*strike;
+                        bodyOffset.z=-.1f*strike*strength;break;
+                }
+            }
+            if(rightArms[CurrentIndex]){rightArms[CurrentIndex].localRotation=rightArmBase[CurrentIndex]*Quaternion.Euler(right);rightArms[CurrentIndex].localPosition=rightArmPosition[CurrentIndex]+rightOffset;}
+            if(leftArms[CurrentIndex]){leftArms[CurrentIndex].localRotation=leftArmBase[CurrentIndex]*Quaternion.Euler(left);leftArms[CurrentIndex].localPosition=leftArmPosition[CurrentIndex]+leftOffset;}
             if(rightLegs[CurrentIndex])rightLegs[CurrentIndex].localRotation=rightLegBase[CurrentIndex]*Quaternion.Euler(-stride*33f,0,0);
             if(leftLegs[CurrentIndex])leftLegs[CurrentIndex].localRotation=leftLegBase[CurrentIndex]*Quaternion.Euler(stride*33f,0,0);
-            models[CurrentIndex].transform.localPosition=new Vector3(0,Mathf.Abs(stride)*.06f,0);
+            models[CurrentIndex].transform.localPosition=bodyOffset;models[CurrentIndex].transform.localRotation=Quaternion.Euler(bodyEuler);
             if(groundRing)groundRing.localRotation=Quaternion.Euler(0,Time.time*18,0);
         }
         void DrawAim(bool show)
