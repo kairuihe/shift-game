@@ -32,7 +32,9 @@ namespace ShiftGame
         {
             var g=ShiftGameController.Instance;if(!g||!g.Player)return;
             if(!ready)Setup();
-            Matrix4x4 original=GUI.matrix;GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(Screen.width/1600f,Screen.height/900f,1));
+            float scale=Mathf.Min(Screen.width/1600f,Screen.height/900f);
+            Vector3 origin=new Vector3((Screen.width-1600f*scale)*.5f,(Screen.height-900f*scale)*.5f,0);
+            Matrix4x4 original=GUI.matrix;GUI.matrix=Matrix4x4.TRS(origin,Quaternion.identity,new Vector3(scale,scale,1));
             var p=g.Player;var h=p.Definition;
             Panel(new Rect(24,24,218,82));
             Text(new Rect(44,25,180,48),"S H I F T",33,Color.white,true);

@@ -367,7 +367,7 @@ namespace ShiftGame
         public static void GroundRing(Vector3 position,float radius,Material material) { Ring("Ground sigil",root,position,radius,.055f,material); }
         public static GameObject WorldText(string text,Vector3 position,float size,Color color)
         {
-            var obj=new GameObject(text); obj.transform.SetParent(root); obj.transform.position=position; obj.transform.rotation=Quaternion.Euler(55,0,0);
+            var obj=new GameObject(text); obj.transform.SetParent(root); obj.transform.position=position; obj.transform.rotation=ShiftCamera.ViewRotation;
             var tm=obj.AddComponent<TextMesh>();tm.text=text;tm.fontSize=52;tm.characterSize=size*.27f;tm.anchor=TextAnchor.MiddleCenter;tm.alignment=TextAlignment.Center;tm.color=color;
             var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); tm.font=font;
             var renderer=obj.GetComponent<MeshRenderer>(); renderer.sharedMaterial=font.material; renderer.shadowCastingMode=ShadowCastingMode.Off; renderer.receiveShadows=false;

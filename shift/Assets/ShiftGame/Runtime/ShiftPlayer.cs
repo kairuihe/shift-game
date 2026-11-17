@@ -118,7 +118,7 @@ namespace ShiftGame
                 if(kb.spaceKey.wasPressedThisFrame)jumpBuffer=Time.time+.13f;
             }
             if(input.sqrMagnitude>1) input.Normalize();
-            Vector3 planar=new Vector3(input.x,0,input.y)*MoveSpeed;
+            Vector3 planar=ShiftCamera.MovementDirection(input)*MoveSpeed;
             bool grounded=Controller.isGrounded;
             if(grounded)
             {
@@ -415,7 +415,12 @@ namespace ShiftGame
     public sealed class ShiftCamera : MonoBehaviour
     {
         public Transform Target;
-        public Vector3 Offset=new Vector3(0,17,-14);
+        // Fixed orthographic view: 35-degree downward pitch, no horizontal rotation.
+        public static readonly Quaternion ViewRotation=Quaternion.Euler(35f,0f,0f);
+        static readonly Vector3 Offset=ViewRotation*(Vector3.back*22f);
+        public static Vector3 MovementDirection(Vector2 input)=>new Vector3(input.x,0,input.y);
+        public static Vector2 MovementInput(Vector3 worldDirection)
+        {return new Vector2(worldDirection.x,worldDirection.z);}
         float shake;
         bool first=true;
         void Awake()
@@ -427,7 +432,7 @@ namespace ShiftGame
             Vector3 focus=Target.position+Vector3.up*.8f;
             Vector3 position=focus+Offset;
             transform.position=first?position:Vector3.Lerp(transform.position,position,1-Mathf.Exp(-13f*Time.unscaledDeltaTime));
-            transform.rotation=Quaternion.LookRotation(-Offset);
+            transform.rotation=ViewRotation;
             if(shake>0){transform.position+=UnityEngine.Random.insideUnitSphere*shake;shake=Mathf.Max(0,shake-Time.unscaledDeltaTime*.8f);}
             first=false;
         }

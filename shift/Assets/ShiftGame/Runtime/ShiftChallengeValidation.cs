@@ -61,7 +61,8 @@ namespace ShiftGame
         {
             float end=Time.realtimeSinceStartup+timeout;
             while(Time.realtimeSinceStartup<end){Vector3 d=target-p.transform.position;d.y=0;if(d.magnitude<.28f)break;
-                var keys=new List<Key>();if(d.x>.18f)keys.Add(Key.D);else if(d.x<-.18f)keys.Add(Key.A);if(d.z>.18f)keys.Add(Key.W);else if(d.z<-.18f)keys.Add(Key.S);Keys(keys.ToArray());yield return null;}
+                Vector2 input=ShiftCamera.MovementInput(d);
+                var keys=new List<Key>();if(input.x>.18f)keys.Add(Key.D);else if(input.x<-.18f)keys.Add(Key.A);if(input.y>.18f)keys.Add(Key.W);else if(input.y<-.18f)keys.Add(Key.S);Keys(keys.ToArray());yield return null;}
             Keys();yield return null;
         }
         IEnumerator Align(ShiftFrostMechanism frost)

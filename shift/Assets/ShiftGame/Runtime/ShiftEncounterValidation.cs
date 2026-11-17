@@ -207,8 +207,9 @@ namespace ShiftGame
                 }
                 Vector3 destination=route[waypoint];Vector3 delta=destination-player.transform.position;delta.y=0;
                 if(delta.magnitude<1.1f){waypoint=(waypoint+1)%route.Length;destination=route[waypoint];delta=destination-player.transform.position;delta.y=0;}
-                var keys=new List<Key>();if(delta.x>.5f)keys.Add(Key.D);else if(delta.x<-.5f)keys.Add(Key.A);
-                if(delta.z>.5f)keys.Add(Key.W);else if(delta.z<-.5f)keys.Add(Key.S);Keys(keys.ToArray());
+                Vector2 input=ShiftCamera.MovementInput(delta);
+                var keys=new List<Key>();if(input.x>.5f)keys.Add(Key.D);else if(input.x<-.5f)keys.Add(Key.A);
+                if(input.y>.5f)keys.Add(Key.W);else if(input.y<-.5f)keys.Add(Key.S);Keys(keys.ToArray());
 
                 ShiftEnemy target=ChooseTarget(seal.Guardians);
                 if(target)

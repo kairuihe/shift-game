@@ -52,6 +52,7 @@ namespace ShiftGame
             visual=new GameObject("Cartoon enemy").transform;visual.SetParent(transform,false);
             BuildVisual();
             var back=ShiftVisual.Part("Health back",PrimitiveType.Cube,transform,new Vector3(0,2.1f,0),new Vector3(1.25f,.10f,.08f),new Color(.09f,.11f,.18f));
+            back.transform.rotation=ShiftCamera.ViewRotation;
             healthFill=ShiftVisual.Part("Health",PrimitiveType.Cube,back.transform,Vector3.zero,new Vector3(.95f,.72f,1.1f),new Color(1,.31f,.28f)).transform;
             var ring=new GameObject("Attack warning");telegraph=ring.transform;telegraph.SetParent(transform,false);
             var line=ring.AddComponent<LineRenderer>();line.useWorldSpace=false;line.loop=true;line.positionCount=40;

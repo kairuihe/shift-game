@@ -87,7 +87,7 @@ namespace ShiftGame.Editor
             if(lowRes!=null && lowRes.CanWrite)lowRes.SetValue(view,false);
             PlayerSettings.companyName="Fivefold Studio";PlayerSettings.productName="SHIFT — The Fivefold Path";
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone,"com.fivefold.shift");
-            PlayerSettings.bundleVersion="0.2.0";
+            PlayerSettings.bundleVersion="0.3.2";
             PlayerSettings.defaultScreenWidth=1600;PlayerSettings.defaultScreenHeight=900;
             PlayerSettings.fullScreenMode=FullScreenMode.FullScreenWindow;
             PlayerSettings.runInBackground=true;
@@ -110,6 +110,15 @@ namespace ShiftGame.Editor
             var controller=UnityEngine.Object.FindFirstObjectByType<ShiftGameController>();
             controller.LevelIndex=index;
             EditorUtility.SetDirty(controller);
+            var camera=Camera.main;
+            if(camera)
+            {
+                camera.orthographic=true;camera.orthographicSize=10.2f;
+                camera.nearClipPlane=.1f;camera.farClipPlane=250f;
+                camera.transform.rotation=ShiftCamera.ViewRotation;
+                camera.transform.position=ShiftWorld.SpawnPoint+Vector3.up*.8f-camera.transform.forward*22f;
+                EditorUtility.SetDirty(camera);EditorUtility.SetDirty(camera.transform);
+            }
             EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
         }
         [MenuItem("SHIFT/Open Tutorial")]

@@ -158,6 +158,26 @@ namespace ShiftGame
         IEnumerator InputAndSwitch()
         {
             ReadyAt(new Vector3(0,.18f,0),0);yield return WaitFrames(4);
+            var camera=Camera.main;
+            Check("fixed 35-degree orthographic camera without horizontal rotation",camera.orthographic&&Mathf.Abs(Mathf.DeltaAngle(camera.transform.eulerAngles.x,35))<.01f&&Mathf.Abs(Mathf.DeltaAngle(camera.transform.eulerAngles.y,0))<.01f&&Mathf.Abs(Mathf.DeltaAngle(camera.transform.eulerAngles.z,0))<.01f,
+                "Orthographic="+camera.orthographic+", rotation="+camera.transform.eulerAngles);
+            Vector3 center=player.transform.position+Vector3.up*.8f;
+            Vector3 far=center+camera.transform.forward*12;
+            float nearWidth=Vector2.Distance(camera.WorldToScreenPoint(center),camera.WorldToScreenPoint(center+camera.transform.right));
+            float farWidth=Vector2.Distance(camera.WorldToScreenPoint(far),camera.WorldToScreenPoint(far+camera.transform.right));
+            float xSize=Vector2.Distance(camera.WorldToScreenPoint(center),camera.WorldToScreenPoint(center+Vector3.right));
+            float zSize=Vector2.Distance(camera.WorldToScreenPoint(center),camera.WorldToScreenPoint(center+Vector3.forward));
+            Check("projection preserves scale across depth with 35-degree ground foreshortening",Mathf.Abs(nearWidth-farWidth)<.01f&&Mathf.Abs(zSize-xSize*Mathf.Sin(35*Mathf.Deg2Rad))<.01f,
+                "Pixels per unit: near="+nearWidth+", far="+farWidth+", X="+xSize+", Z="+zSize);
+            foreach(Key key in new[]{Key.W,Key.A,Key.S,Key.D})
+            {
+                Keys(key);yield return WaitFrames(4);
+                Vector3 motion=new Vector3(player.Velocity.x,0,player.Velocity.z);
+                Vector2 screen=(Vector2)camera.WorldToScreenPoint(center+motion)-(Vector2)camera.WorldToScreenPoint(center);
+                bool correct=key==Key.W?screen.y>0&&Mathf.Abs(screen.x)<.1f:key==Key.S?screen.y<0&&Mathf.Abs(screen.x)<.1f:key==Key.A?screen.x<0&&Mathf.Abs(screen.y)<.1f:screen.x>0&&Mathf.Abs(screen.y)<.1f;
+                Check(key+" follows its screen direction",correct,"Projected movement="+screen+", world velocity="+motion);
+            }
+            Keys();yield return WaitFrames(2);
             Keys(Key.LeftShift);yield return new WaitForSecondsRealtime(.075f);Keys();yield return WaitFrames(3);
             Check("tap SHIFT advances one hero",player.CurrentIndex==1,"Expected Halo, actual index "+player.CurrentIndex);
             Keys(Key.LeftShift);yield return new WaitForSecondsRealtime(.4f);

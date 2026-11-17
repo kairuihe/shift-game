@@ -249,7 +249,7 @@ namespace ShiftGame
             return direction.sqrMagnitude>.001f?direction.normalized:Vector3.zero;
         }
         List<Key> MoveKeys(Vector3 d)
-        {var keys=new List<Key>();if(d.x>.2f)keys.Add(Key.D);else if(d.x<-.2f)keys.Add(Key.A);if(d.z>.2f)keys.Add(Key.W);else if(d.z<-.2f)keys.Add(Key.S);return keys;}
+        {var input=ShiftCamera.MovementInput(d);var keys=new List<Key>();if(input.x>.2f)keys.Add(Key.D);else if(input.x<-.2f)keys.Add(Key.A);if(input.y>.2f)keys.Add(Key.W);else if(input.y<-.2f)keys.Add(Key.S);return keys;}
         ShiftEnemy Target(ShiftEnemy[] enemies)
         {
             ShiftEnemy result=null;float best=float.MaxValue;
