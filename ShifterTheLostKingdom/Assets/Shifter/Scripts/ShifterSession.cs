@@ -43,7 +43,8 @@ namespace ShifterGame
         WorkshopAudio sound;
         Camera view;
         Vector3 follow, followVelocity;
-        public static readonly Vector3 CameraOffset = new Vector3(0, 13.8f, -16f);
+        // Pitch down from the horizontal while keeping north at the top of the screen.
+        public static readonly Vector3 CameraOffset = Quaternion.Euler(29f, 0f, 0f) * (Vector3.back * 21.13f);
         public Camera View => view;
 
         void Awake()
