@@ -1,0 +1,169 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ec60c087fea74c87a0592b71405d493, type: 3}
+  m_Name: KingdomBalance
+  m_EditorClassIdentifier: Assembly-CSharp::LostKingdom.KingdomBalance
+  Heroes:
+  - Name: Stone
+    Health: 200
+    Speed: 0.75
+    Damage: 55
+    Range: 3
+    ChargeTime: 1.8
+    Cooldown: 4
+    Windup: 0.4
+    Recovery: 0.5
+    ChargeMinDamage: 60
+    ChargeMaxDamage: 100
+    ChargeMinRadius: 3
+    ChargeMaxRadius: 5
+    ChargeRecovery: 0.7
+  - Name: Halo
+    Health: 100
+    Speed: 1
+    Damage: 20
+    Range: 7
+    ChargeTime: 1.5
+    Cooldown: 14
+    Windup: 0.12
+    Recovery: 0.23
+    ChargeMinDamage: 35
+    ChargeMaxDamage: 65
+    ChargeMinRadius: 1
+    ChargeMaxRadius: 2
+    ChargeRecovery: 0.5
+  - Name: Iris
+    Health: 120
+    Speed: 1.1
+    Damage: 24
+    Range: 2
+    ChargeTime: 1.2
+    Cooldown: 8
+    Windup: 0.12
+    Recovery: 0.28
+    ChargeMinDamage: 30
+    ChargeMaxDamage: 45
+    ChargeMinRadius: 3
+    ChargeMaxRadius: 3
+    ChargeRecovery: 0.45
+  - Name: Flora
+    Health: 85
+    Speed: 0.95
+    Damage: 20
+    Range: 7
+    ChargeTime: 1.5
+    Cooldown: 6
+    Windup: 0.18
+    Recovery: 0.72
+    ChargeMinDamage: 25
+    ChargeMaxDamage: 35
+    ChargeMinRadius: 1.5
+    ChargeMaxRadius: 2.5
+    ChargeRecovery: 0.5
+  - Name: Trace
+    Health: 80
+    Speed: 1.25
+    Damage: 18
+    Range: 6
+    ChargeTime: 1.2
+    Cooldown: 10
+    Windup: 0.12
+    Recovery: 0.15
+    ChargeMinDamage: 20
+    ChargeMaxDamage: 25
+    ChargeMinRadius: 1
+    ChargeMaxRadius: 2
+    ChargeRecovery: 0.4
+  CameraPitch: 35
+  OrthographicSize: 9.5
+  CameraDistance: 24
+  CameraFollowSpeed: 10
+  DefaultShake: 0.5
+  BaseSpeed: 5.7
+  JumpSpeed: 8.4
+  Gravity: 23
+  ClimbSpeed: 2.8
+  ChargeThreshold: 0.25
+  ShiftThreshold: 0.3
+  ControlImmunity: 1
+  HaloLightDuration: 10
+  HaloLightRadius: 7
+  TracePhaseDuration: 3
+  TracePhaseSpeed: 1.5
+  IrisBeamDamage: 25
+  IrisBeamLength: 5
+  IrisEnemyFreeze: 1.5
+  Enemies:
+  - Kind: 0
+    Health: 85
+    Damage: 14
+    Speed: 2.8
+    DetectionRange: 10
+    Leash: 13
+    Windup: 0.65
+    Recovery: 0.7
+  - Kind: 1
+    Health: 75
+    Damage: 14
+    Speed: 2
+    DetectionRange: 10
+    Leash: 13
+    Windup: 0.65
+    Recovery: 0.7
+  - Kind: 2
+    Health: 170
+    Damage: 22
+    Speed: 1.7
+    DetectionRange: 10
+    Leash: 13
+    Windup: 0.85
+    Recovery: 1.1
+  - Kind: 3
+    Health: 110
+    Damage: 20
+    Speed: 2.6
+    DetectionRange: 10
+    Leash: 13
+    Windup: 1
+    Recovery: 0.7
+  - Kind: 4
+    Health: 85
+    Damage: 14
+    Speed: 2
+    DetectionRange: 10
+    Leash: 13
+    Windup: 0.65
+    Recovery: 0.7
+  - Kind: 5
+    Health: 65
+    Damage: 14
+    Speed: 0
+    DetectionRange: 10
+    Leash: 13
+    Windup: 0.7
+    Recovery: 0.7
+  - Kind: 6
+    Health: 100
+    Damage: 14
+    Speed: 0
+    DetectionRange: 10
+    Leash: 13
+    Windup: 0.65
+    Recovery: 0.7
+  - Kind: 7
+    Health: 950
+    Damage: 23
+    Speed: 2.4
+    DetectionRange: 18
+    Leash: 20
+    Windup: 1.1
+    Recovery: 0.7

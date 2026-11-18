@@ -1,0 +1,26 @@
+{
+  "musicPaths": [
+    "KingdomAudio/Music_Exploration",
+    "KingdomAudio/Music_Combat",
+    "KingdomAudio/Music_Tension",
+    "KingdomAudio/Music_Story",
+    "KingdomAudio/Music_Boss"
+  ],
+  "ambiencePaths": [
+    "KingdomAudio/Ambience_Workshop",
+    "KingdomAudio/Ambience_Waterway",
+    "KingdomAudio/Ambience_Archive",
+    "KingdomAudio/Ambience_Garden",
+    "KingdomAudio/Ambience_Palace",
+    "KingdomAudio/Ambience_Core"
+  ],
+  "musicGain": 0.6,
+  "ambienceGain": 0.13,
+  "effectsGain": 0.8,
+  "loopGain": 0.16,
+  "crossfadeSeconds": 2.4,
+  "combatExitDelay": 6.0,
+  "minimumMusicStateSeconds": 2.5,
+  "maxVoices": 28,
+  "maxLoops": 8
+}

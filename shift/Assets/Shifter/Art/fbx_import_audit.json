@@ -1,0 +1,434 @@
+{
+  "Stone": {
+    "blender_import_bounds_min": [
+      -1.0381293296813965,
+      -0.3590003252029419,
+      -0.013133840635418892
+    ],
+    "blender_import_bounds_max": [
+      1.2839999198913574,
+      0.3106701970100403,
+      2.2656521797180176
+    ],
+    "fbx_takes": [
+      "idle\u0000\u0001AnimStack",
+      "run\u0000\u0001AnimStack",
+      "jump\u0000\u0001AnimStack",
+      "fall\u0000\u0001AnimStack",
+      "land\u0000\u0001AnimStack",
+      "attack\u0000\u0001AnimStack",
+      "charge_start\u0000\u0001AnimStack",
+      "charge_loop\u0000\u0001AnimStack",
+      "charge_release\u0000\u0001AnimStack",
+      "recover\u0000\u0001AnimStack",
+      "skill\u0000\u0001AnimStack",
+      "hit\u0000\u0001AnimStack",
+      "control\u0000\u0001AnimStack",
+      "death\u0000\u0001AnimStack",
+      "climb\u0000\u0001AnimStack"
+    ],
+    "root_properties": [
+      {
+        "Lcl Rotation": [
+          -90.00000933466734,
+          0.0,
+          0.0
+        ],
+        "Lcl Scaling": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    ],
+    "bones": [
+      "Root",
+      "Spine",
+      "Head",
+      "ArmR",
+      "ForearmR",
+      "WeaponSocket",
+      "ArmL",
+      "ForearmL",
+      "BackSocket",
+      "FXSocket",
+      "LegR",
+      "ShinR",
+      "LegL",
+      "ShinL"
+    ],
+    "mesh_count": 3
+  },
+  "Halo": {
+    "blender_import_bounds_min": [
+      -0.5268624424934387,
+      -0.3038158416748047,
+      -0.013133767992258072
+    ],
+    "blender_import_bounds_max": [
+      0.7304998636245728,
+      0.2534158229827881,
+      2.2202000617980957
+    ],
+    "fbx_takes": [
+      "idle\u0000\u0001AnimStack",
+      "run\u0000\u0001AnimStack",
+      "jump\u0000\u0001AnimStack",
+      "fall\u0000\u0001AnimStack",
+      "land\u0000\u0001AnimStack",
+      "attack\u0000\u0001AnimStack",
+      "charge_start\u0000\u0001AnimStack",
+      "charge_loop\u0000\u0001AnimStack",
+      "charge_release\u0000\u0001AnimStack",
+      "recover\u0000\u0001AnimStack",
+      "skill\u0000\u0001AnimStack",
+      "hit\u0000\u0001AnimStack",
+      "control\u0000\u0001AnimStack",
+      "death\u0000\u0001AnimStack",
+      "climb\u0000\u0001AnimStack"
+    ],
+    "root_properties": [
+      {
+        "Lcl Rotation": [
+          -90.00000933466734,
+          0.0,
+          0.0
+        ],
+        "Lcl Scaling": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    ],
+    "bones": [
+      "Root",
+      "Spine",
+      "Head",
+      "ArmR",
+      "ForearmR",
+      "WeaponSocket",
+      "ArmL",
+      "ForearmL",
+      "BackSocket",
+      "FXSocket",
+      "LegR",
+      "ShinR",
+      "LegL",
+      "ShinL"
+    ],
+    "mesh_count": 3
+  },
+  "Iris": {
+    "blender_import_bounds_min": [
+      -0.6117919087409973,
+      -0.3038156032562256,
+      -0.013133681379258633
+    ],
+    "blender_import_bounds_max": [
+      0.6699998378753662,
+      0.4047444462776184,
+      2.061281204223633
+    ],
+    "fbx_takes": [
+      "idle\u0000\u0001AnimStack",
+      "run\u0000\u0001AnimStack",
+      "jump\u0000\u0001AnimStack",
+      "fall\u0000\u0001AnimStack",
+      "land\u0000\u0001AnimStack",
+      "attack\u0000\u0001AnimStack",
+      "charge_start\u0000\u0001AnimStack",
+      "charge_loop\u0000\u0001AnimStack",
+      "charge_release\u0000\u0001AnimStack",
+      "recover\u0000\u0001AnimStack",
+      "skill\u0000\u0001AnimStack",
+      "hit\u0000\u0001AnimStack",
+      "control\u0000\u0001AnimStack",
+      "death\u0000\u0001AnimStack",
+      "climb\u0000\u0001AnimStack"
+    ],
+    "root_properties": [
+      {
+        "Lcl Rotation": [
+          -90.00000933466734,
+          0.0,
+          0.0
+        ],
+        "Lcl Scaling": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    ],
+    "bones": [
+      "Root",
+      "Spine",
+      "Head",
+      "ArmR",
+      "ForearmR",
+      "WeaponSocket",
+      "ArmL",
+      "ForearmL",
+      "BackSocket",
+      "FXSocket",
+      "LegR",
+      "ShinR",
+      "LegL",
+      "ShinL"
+    ],
+    "mesh_count": 3
+  },
+  "Flora": {
+    "blender_import_bounds_min": [
+      -0.5642476081848145,
+      -0.30381572246551514,
+      -0.013133928179740906
+    ],
+    "blender_import_bounds_max": [
+      0.5643377304077148,
+      0.8048471808433533,
+      1.998194694519043
+    ],
+    "fbx_takes": [
+      "idle\u0000\u0001AnimStack",
+      "run\u0000\u0001AnimStack",
+      "jump\u0000\u0001AnimStack",
+      "fall\u0000\u0001AnimStack",
+      "land\u0000\u0001AnimStack",
+      "attack\u0000\u0001AnimStack",
+      "charge_start\u0000\u0001AnimStack",
+      "charge_loop\u0000\u0001AnimStack",
+      "charge_release\u0000\u0001AnimStack",
+      "recover\u0000\u0001AnimStack",
+      "skill\u0000\u0001AnimStack",
+      "hit\u0000\u0001AnimStack",
+      "control\u0000\u0001AnimStack",
+      "death\u0000\u0001AnimStack",
+      "climb\u0000\u0001AnimStack"
+    ],
+    "root_properties": [
+      {
+        "Lcl Rotation": [
+          -90.00000933466734,
+          0.0,
+          0.0
+        ],
+        "Lcl Scaling": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    ],
+    "bones": [
+      "Root",
+      "Spine",
+      "Head",
+      "ArmR",
+      "ForearmR",
+      "WeaponSocket",
+      "ArmL",
+      "ForearmL",
+      "BackSocket",
+      "FXSocket",
+      "LegR",
+      "ShinR",
+      "LegL",
+      "ShinL"
+    ],
+    "mesh_count": 3
+  },
+  "Trace": {
+    "blender_import_bounds_min": [
+      -0.4337925612926483,
+      -0.3038155734539032,
+      -0.013133668340742588
+    ],
+    "blender_import_bounds_max": [
+      0.9618165493011475,
+      0.4747273325920105,
+      1.6775431632995605
+    ],
+    "fbx_takes": [
+      "idle\u0000\u0001AnimStack",
+      "run\u0000\u0001AnimStack",
+      "jump\u0000\u0001AnimStack",
+      "fall\u0000\u0001AnimStack",
+      "land\u0000\u0001AnimStack",
+      "attack\u0000\u0001AnimStack",
+      "charge_start\u0000\u0001AnimStack",
+      "charge_loop\u0000\u0001AnimStack",
+      "charge_release\u0000\u0001AnimStack",
+      "recover\u0000\u0001AnimStack",
+      "skill\u0000\u0001AnimStack",
+      "hit\u0000\u0001AnimStack",
+      "control\u0000\u0001AnimStack",
+      "death\u0000\u0001AnimStack",
+      "climb\u0000\u0001AnimStack"
+    ],
+    "root_properties": [
+      {
+        "Lcl Rotation": [
+          -90.00000933466734,
+          0.0,
+          0.0
+        ],
+        "Lcl Scaling": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    ],
+    "bones": [
+      "Root",
+      "Spine",
+      "Head",
+      "ArmR",
+      "ForearmR",
+      "WeaponSocket",
+      "ArmL",
+      "ForearmL",
+      "BackSocket",
+      "FXSocket",
+      "LegR",
+      "ShinR",
+      "LegL",
+      "ShinL"
+    ],
+    "mesh_count": 3
+  },
+  "Veylan": {
+    "blender_import_bounds_min": [
+      -0.9709888100624084,
+      -0.4337918162345886,
+      -0.013133849017322063
+    ],
+    "blender_import_bounds_max": [
+      0.9710508584976196,
+      0.5348372459411621,
+      2.7425925731658936
+    ],
+    "fbx_takes": [
+      "idle\u0000\u0001AnimStack",
+      "run\u0000\u0001AnimStack",
+      "jump\u0000\u0001AnimStack",
+      "fall\u0000\u0001AnimStack",
+      "land\u0000\u0001AnimStack",
+      "attack\u0000\u0001AnimStack",
+      "charge_start\u0000\u0001AnimStack",
+      "charge_loop\u0000\u0001AnimStack",
+      "charge_release\u0000\u0001AnimStack",
+      "recover\u0000\u0001AnimStack",
+      "skill\u0000\u0001AnimStack",
+      "hit\u0000\u0001AnimStack",
+      "control\u0000\u0001AnimStack",
+      "death\u0000\u0001AnimStack",
+      "climb\u0000\u0001AnimStack"
+    ],
+    "root_properties": [
+      {
+        "Lcl Rotation": [
+          -90.00000933466734,
+          0.0,
+          0.0
+        ],
+        "Lcl Scaling": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    ],
+    "bones": [
+      "Root",
+      "Spine",
+      "Head",
+      "ArmR",
+      "ForearmR",
+      "WeaponSocket",
+      "ArmL",
+      "ForearmL",
+      "BackSocket",
+      "FXSocket",
+      "LegR",
+      "ShinR",
+      "LegL",
+      "ShinL"
+    ],
+    "mesh_count": 3
+  },
+  "FloorTile": {
+    "blender_import_bounds_min": [
+      -1.9900000095367432,
+      -1.9900000095367432,
+      -0.31000033020973206
+    ],
+    "blender_import_bounds_max": [
+      1.9900000095367432,
+      1.9900000095367432,
+      0.0035001649521291256
+    ],
+    "fbx_takes": [],
+    "root_properties": [
+      {
+        "Lcl Rotation": [
+          -90.00000933466734,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "bones": [],
+    "mesh_count": 7
+  },
+  "VineBridge": {
+    "blender_import_bounds_min": [
+      -1.0350000858306885,
+      -3.055000066757202,
+      -0.2600013315677643
+    ],
+    "blender_import_bounds_max": [
+      1.0350000858306885,
+      3.055000066757202,
+      0.6650013327598572
+    ],
+    "fbx_takes": [],
+    "root_properties": [
+      {
+        "Lcl Rotation": [
+          -90.00000933466734,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "bones": [],
+    "mesh_count": 29
+  },
+  "VineLadder": {
+    "blender_import_bounds_min": [
+      -0.5999999642372131,
+      -0.07999999821186066,
+      -1.303365415594726e-08
+    ],
+    "blender_import_bounds_max": [
+      0.5999999642372131,
+      0.08000064641237259,
+      4.0
+    ],
+    "fbx_takes": [],
+    "root_properties": [
+      {
+        "Lcl Rotation": [
+          -90.00000933466734,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "bones": [],
+    "mesh_count": 14
+  }
+}

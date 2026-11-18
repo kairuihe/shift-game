@@ -6,11 +6,8 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SHIFT_Fivefold.unity
-    guid: fd9852b6036104153a21fb5476c22cc5
-  - enabled: 1
-    path: Assets/Scenes/SHIFT_Convergence.unity
-    guid: 3571670b51b1941ce8c20fe87153034f
+    path: Assets/Shifter/Scenes/LostKingdom.unity
+    guid: 671d85e632a9e4e66bfc1636411f22fb
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

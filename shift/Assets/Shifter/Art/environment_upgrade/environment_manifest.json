@@ -1,0 +1,18 @@
+{
+  "assets": [
+    "ForgeFurnace",
+    "PipeCluster",
+    "CanalButtress",
+    "ArchiveFacade",
+    "RootCanopy",
+    "PalaceFacade",
+    "ThroneBackdrop",
+    "ScatterCluster",
+    "Lantern"
+  ],
+  "resource_prefix": "KingdomArt/",
+  "colliders": "None; decorative only",
+  "units": "metres; foot-origin; Unity Y up +Z forward",
+  "style": "strong silhouettes, three material blocks, structural ink trim",
+  "source": "Shifter_Environment_Expansion.blend"
+}
