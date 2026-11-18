@@ -64,16 +64,19 @@ namespace ShifterGame
             AssetDatabase.SaveAssets();
             Debug.Log("Saved playable workshop scene, geometry, materials and player prefab.");
         }
-        public static void MacPlayer()
+        public static void MacPlayer() => BuildTutorial(BuildTarget.StandaloneOSX, "SHIFTER_APP_PATH", BuildOptions.CompressWithLz4);
+        public static void WindowsPlayer() => BuildTutorial(BuildTarget.StandaloneWindows64, "SHIFTER_WINDOWS_PATH", BuildOptions.CompressWithLz4);
+        public static void WebPlayer() => BuildTutorial(BuildTarget.WebGL, "SHIFTER_WEB_PATH", BuildOptions.None);
+
+        static void BuildTutorial(BuildTarget target, string outputVariable, BuildOptions options)
         {
-            var path=Environment.GetEnvironmentVariable("SHIFTER_APP_PATH");
-            if (string.IsNullOrEmpty(path)) throw new ArgumentException("Specify SHIFTER_APP_PATH.");
+            var path = Environment.GetEnvironmentVariable(outputVariable);
+            if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Specify " + outputVariable + ".");
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-                scenes=new[]{ScenePath},locationPathName=path,target=BuildTarget.StandaloneOSX,
-                options=BuildOptions.CompressWithLz4
+                scenes = new[] { ScenePath }, locationPathName = path, target = target, options = options
             });
-            if(report.summary.result!=BuildResult.Succeeded) throw new Exception(report.summary.result.ToString());
-            Debug.Log("Workshop macOS build succeeded: "+report.summary.totalSize+" bytes.");
+            if (report.summary.result != BuildResult.Succeeded) throw new Exception(report.summary.result.ToString());
+            Debug.Log($"Workshop {target} build succeeded: {report.summary.totalSize} bytes.");
         }
     }
 }

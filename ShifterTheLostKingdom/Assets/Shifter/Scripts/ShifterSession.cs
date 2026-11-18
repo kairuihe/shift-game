@@ -55,7 +55,12 @@ namespace ShifterGame
             Music = PlayerPrefs.GetFloat("workshop.music", Music);
             AudioListener.volume = Master;
             Time.timeScale = 1f;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // Let the browser present each frame with requestAnimationFrame.
+            Application.targetFrameRate = -1;
+#else
             Application.targetFrameRate = QualitySettings.vSyncCount > 0 ? -1 : 60;
+#endif
             Level = GetComponentInChildren<ShifterLevel>(true);
             view = GetComponentInChildren<Camera>(true);
             sound = gameObject.AddComponent<WorkshopAudio>();

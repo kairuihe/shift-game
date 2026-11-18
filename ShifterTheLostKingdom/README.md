@@ -1,6 +1,6 @@
 # Shifter: The Lost Kingdom
 
-## 教学试玩 0.2 · 余烬修复所
+## 教学试玩 0.2.3 · 余烬修复所
 
 从主菜单选择「进入教学」。W 向屏幕上方前进，A 和 D 水平移动。跳过断槽，在发光印记旁按 F 解锁换形。击败近卫后，可用 Stone 推石渡渠，也可用 Flora 从右侧藤梯绕到高处。消灭射手，在北门按 F 进入五间训练室。
 
@@ -29,6 +29,14 @@
 | 暂停、恢复 | Esc |
 
 「从检查点继续」会恢复已保存的形态、生命与通行进度。死亡后可选「从检查点重试」。上一版教学的水渠检查点也能继续前往新的训练室。
+
+### 运行发行版
+
+- **macOS**　解压 macOS 包并打开 `Shifter.app`。程序支持 Apple 芯片和 Intel Mac。
+- **Windows 64 位**　解压整个 Windows 包，在解压后的文件夹里运行 `Shifter.exe`。请将 `Shifter_Data` 和运行库保留在同一目录中。
+- **Web**　将 Web 包内容放到静态 HTTP 或 HTTPS 站点，打开 `index.html`。本机试玩时，在 `index.html` 所在目录运行 `python3 -m http.server 8765 --bind 127.0.0.1`（Windows 可用 `py -3 -m http.server 8765 --bind 127.0.0.1`），然后打开 `http://127.0.0.1:8765/`。使用支持 WebGL 2 的桌面浏览器及键盘、鼠标。继续网页版检查点时，请使用同一浏览器和网址。
+
+批量导出可调用 `ShifterGame.WorkshopBuild.MacPlayer`、`WindowsPlayer` 或 `WebPlayer`。对应输出环境变量为 `SHIFTER_APP_PATH`（`.app` 路径）、`SHIFTER_WINDOWS_PATH`（`.exe` 路径）和 `SHIFTER_WEB_PATH`（网页目录）。
 
 ### 在 Unity 中打开
 
