@@ -32,7 +32,7 @@ namespace ShifterGame
             var camera = new GameObject("Workshop camera").AddComponent<Camera>();
             camera.tag="MainCamera";
             camera.transform.SetParent(root.transform);
-            camera.transform.position=level.Spawn+new Vector3(7.8f,13.8f,-15.2f);
+            camera.transform.position=level.Spawn+ShifterSession.CameraOffset;
             camera.transform.LookAt(level.Spawn);
             camera.orthographic=true; camera.orthographicSize=6.9f;
             camera.nearClipPlane=.15f; camera.farClipPlane=120;

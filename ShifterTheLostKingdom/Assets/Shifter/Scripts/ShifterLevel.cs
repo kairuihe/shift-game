@@ -16,15 +16,15 @@ namespace ShifterGame
         const float Deck = 2.65f;
 
         public Vector3 Spawn => new Vector3(0,.10f,-12.5f);
-        public Vector3 CheckpointSpawn => Set(FarBank) ? new Vector3(-1.5f,.10f,10.1f) :
+        public Vector3 CheckpointSpawn => Set(TrainingOpen) ? TrainingSpawn : Set(FarBank) ? new Vector3(-1.5f,.10f,10.1f) :
             Set(GuardDown) ? new Vector3(.1f,.10f,-.5f) :
             Set(Sigil) ? new Vector3(0,.10f,-6.35f) : Spawn;
         public int SaveFlags => flags;
-        public string Objective => !Set(Sigil) ? "跳过断槽，在五相印记旁按 F" :
+        public string Objective => Set(TrainingOpen) ? TrainingObjective : !Set(Sigil) ? "跳过断槽，在五相印记旁按 F" :
             !Set(GuardDown) ? "击败失控的近卫" :
             !Set(Bridge) && !Set(Ladder) ? "用 Stone 推石，或用 Flora 搭梯过渠" :
             !Set(FarBank) ? "越过水渠，登上守望台" :
-            !Set(ArcherDown) ? "击败高台上的射手" : "前往北侧拱门，按 F 离开修复所";
+            !Set(ArcherDown) ? "击败高台上的射手" : "前往北侧拱门，按 F 进入五相实训";
         public string Prompt { get; private set; } = "";
         int flags;
         readonly List<Object> owned = new List<Object>();
@@ -58,6 +58,7 @@ namespace ShifterGame
             lightMesh.Bake(signal.transform,owned);
             signal.transform.position = ExitAt + new Vector3(0,3.63f,.2f);
             signal.SetActive(false);
+            BuildTrainingMechanisms();
         }
 
         public void RestoreCheckpoint(int restored)
@@ -75,6 +76,7 @@ namespace ShifterGame
             if (guard) { guard.gameObject.SetActive(false); Destroy(guard.gameObject); }
             if (archer) { archer.gameObject.SetActive(false); Destroy(archer.gameObject); }
             guard=archer=null;
+            ResetTraining();
             Populate();
             restoring=false;
         }
@@ -95,7 +97,7 @@ namespace ShifterGame
             var game=Session;
             if (!built || !game || !game.Playing || !game.Player) return;
             var p=game.Player; var pos=p.transform.position;
-            if(pos.y < -1.55f || Mathf.Abs(pos.x)>12 || pos.z>23 || pos.z < -18.7f)
+            if(pos.y < -1.55f || Mathf.Abs(pos.x)>12 || pos.z>110.8f || pos.z < -18.7f)
             {
                 climbing=false; p.OnLadder=false; p.Warp(CheckpointSpawn);
                 game.Notice("已返回最近的安全落脚点"); return;
@@ -115,10 +117,11 @@ namespace ShifterGame
             if (Set(GuardDown) && !Set(ArcherDown) && archer && !archer.Alive)
             {
                 Remember(ArcherDown); signal.SetActive(true);
-                game.Cue("lock",ExitAt); game.Notice("北门已解锁 · 到拱门下按 F");
+                game.Cue("lock",ExitAt); game.Notice("北门已解锁 · 在拱门下按 F 进入五相实训");
             }
             if (!Set(FarBank) && Set(GuardDown) && pos.z>8.25f && pos.y>-.18f)
                 Remember(FarBank);
+            UpdateTraining(p);
             Prompt=Context(p);
             if (Keyboard.current!=null && Keyboard.current.fKey.wasPressedThisFrame)
                 Interact(p);
@@ -129,11 +132,12 @@ namespace ShifterGame
         string Context(ShifterPlayer p)
         {
             var pos=p.transform.position;
+            if (Set(TrainingOpen) && pos.z>17.2f) return TrainingPrompt(p);
             if (climbing) return "W / S  攀爬     空格  跳离";
             if (!Set(Sigil)) return Flat(pos,SealAt)<2.15f ? "F  拾取五相印记" :
                 pos.z < -8.95f ? "WASD  移动     空格  跳过断槽" : "走近中央发光的印记";
             if (!Set(GuardDown)) return "左键松开  普攻    长按后松开  蓄力    Shift  换形";
-            if (Flat(pos,ExitAt)<2.45f) return Set(ArcherDown) ? "F  离开修复所" : "先击败守望台射手";
+            if (Flat(pos,ExitAt)<2.45f) return Set(ArcherDown) ? "F  进入五相实训" : "先击败守望台射手";
             if (Set(Ladder) && NearLadder(pos)) return "F  使用藤梯";
             if (Flat(pos,RootAt)<3.35f && pos.y<1.1f && !Set(Ladder))
                 return p.Form==3 ? "E  在根结长出藤梯" : "切换到 Flora，按 E 编织藤梯";
@@ -161,9 +165,18 @@ namespace ShifterGame
                 climbing=true; p.OnLadder=true; ladderY=pos.y>Deck*.60f?Deck-.08f:.04f;
                 p.Warp(new Vector3(RootAt.x,ladderY,RootAt.z)); return;
             }
-            if (Set(Sigil) && Flat(pos,ExitAt)<2.45f && Mathf.Abs(pos.y)<1.1f)
+            if (Set(TrainingOpen) && Flat(pos,FinalExit)<2.6f && Mathf.Abs(pos.y)<1.1f)
             {
-                if (Set(ArcherDown) && Set(GuardDown)) Session.Finish();
+                if (Set(FinalClear)) Session.Finish(); else Session.Notice(TrainingObjective);
+                return;
+            }
+            if (!Set(TrainingOpen) && Set(Sigil) && Flat(pos,ExitAt)<2.45f && Mathf.Abs(pos.y)<1.1f)
+            {
+                if (Set(ArcherDown) && Set(GuardDown))
+                {
+                    Remember(TrainingOpen); RefreshTrainingGates();
+                    Session.Notice("五相实训已开启 · 前往锤房的铜色导轨");
+                }
                 else Session.Notice("射手仍守着出口"); 
             }
         }
@@ -195,6 +208,7 @@ namespace ShifterGame
         public bool UseSkill(int form,Vector3 feet,Vector3 aim)
         {
             if (!Set(Sigil)) return false;
+            if (Set(TrainingOpen) && feet.z>20.35f) return TrainingSkill(form,feet,aim);
             if (form==0)
             {
                 if(Set(Bridge) || push>=0 || Mathf.Abs(feet.x-StoneAt.x)>2.1f ||
@@ -222,10 +236,16 @@ namespace ShifterGame
         public void SetShadowPass(bool active,Collider body)
         {
             if(barrier && body) Physics.IgnoreCollision(barrier,body,active);
+            if(phaseFence && body) Physics.IgnoreCollision(phaseFence,body,active);
         }
         public bool InShadowBarrier(Vector3 feet)
         {
-            var b=barrier.bounds;
+            return InsideGrille(barrier,feet) || InsideGrille(phaseFence,feet);
+        }
+        static bool InsideGrille(Collider grille, Vector3 feet)
+        {
+            if (!grille || !grille.enabled) return false;
+            var b=grille.bounds;
             return Mathf.Abs(feet.x-b.center.x)<b.extents.x+.37f &&
                    Mathf.Abs(feet.z-b.center.z)<b.extents.z+.37f &&
                    feet.y < b.max.y && feet.y+1.7f>b.min.y;

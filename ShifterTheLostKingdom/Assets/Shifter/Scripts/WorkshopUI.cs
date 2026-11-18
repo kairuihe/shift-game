@@ -13,7 +13,7 @@ namespace ShifterGame
         readonly string[] skills = {"磐石推进","引路之光","霜束","繁枝筑路","影行"};
         readonly string[] actions = {"石锤横扫，蓄力震地","杖尖射击，蓄力光球","快速剑斩，蓄力霜刃","抛出藤网，蓄力扩大范围","去回两段飞镖，满蓄追镖"};
         readonly string[] details = {"在金色导轨旁推动石块，铺平过渠的路。","召唤光球照亮刻印，换形后光球仍会跟随。","朝前方放出霜束，可冻结敌人或闸轮。","使维修锚点长出藤梯，按 F 进梯。","化为暗影，加速并穿越检修栅栏。"};
-        Texture2D cover, titleShade;
+        Texture2D cover, titleShade, brassPlate;
         readonly Texture2D[] portraits = new Texture2D[5];
         Font font, serif;
         GUIStyle label;
@@ -22,6 +22,7 @@ namespace ShifterGame
         void Awake()
         {
             cover = Resources.Load<Texture2D>("Shifter/WorkshopTitle");
+            brassPlate = Resources.Load<Texture2D>("Shifter/Print/FoundryMetal");
             for (int i=0;i<5;i++) portraits[i]=Resources.Load<Texture2D>("Shifter/Portraits/"+ShifterPlayer.Names[i]);
             font = Resources.Load<Font>("Shifter/WorkshopSans");
             titleShade = new Texture2D(128,1,TextureFormat.RGBA32,false);
@@ -48,7 +49,7 @@ namespace ShifterGame
                 case ScreenState.Wheel: Wheel(); break;
                 case ScreenState.Pause: Dialog("暂停","余烬修复所",false); break;
                 case ScreenState.Defeat: Dialog("印记熄灭","从最近检查点重试，五种形态的生命将恢复。",false); break;
-                case ScreenState.Complete: Dialog("已逃离余烬修复所","你已完成教学关卡。",true); break;
+                case ScreenState.Complete: Dialog("五相试炼完成","五位英雄的武器与技能都已掌握，你已打通烬炉工坊。",true); break;
                 case ScreenState.Settings: SettingsPanel(); break;
             }
             GUI.matrix=matrix; GUI.color=Color.white;
@@ -113,10 +114,7 @@ namespace ShifterGame
                     Fill(new Rect(x,113,35*Mathf.Clamp01(p.Health[i]/ShifterPlayer.MaxHealth[i]),3),ShifterPlayer.Colors[i]);
                 }
             }
-            Fill(new Rect(w-327,15,308,69),ink);
-            Fill(new Rect(w-327,15,3,69),brass);
-            Text(new Rect(w-311,20,280,19),"余 烬 修 复 所",12,brass);
-            Text(new Rect(w-311,38,280,40),S.Level.Objective,15,paper);
+            ObjectivePanel();
             string prompt=S.Level.Prompt;
             if (!string.IsNullOrEmpty(prompt))
             {
@@ -145,6 +143,30 @@ namespace ShifterGame
             string controls=S.HasSigil?"WASD 移动     空格 跳跃     左键 攻击 / 蓄力     右键 瞄准     Shift 换形 / 长按选牌     E 技能     F 交互     Esc 暂停"
                 :"WASD 移动      空格 跳跃      F 交互      Esc 暂停";
             Text(new Rect(12,h-35,w-24,32),controls,14,muted,TextAnchor.MiddleCenter);
+        }
+        void ObjectivePanel()
+        {
+            var level=S.Level;
+            int lesson=level.ActiveLesson;
+            const float width=330;
+            float x=w-width-18;
+            bool training=lesson>=0 && lesson<5;
+            float height=training?133:77;
+            Fill(new Rect(x,15,width,height),ink);
+            if(brassPlate) GUI.DrawTexture(new Rect(x,15,5,height),brassPlate,ScaleMode.ScaleAndCrop);
+            Color accent=training?ShifterPlayer.Colors[lesson]:brass;
+            string head=training ? (lesson+1)+" / 5    "+ShifterPlayer.Names[lesson]+"   ·   "+level.LessonName :
+                lesson==5 ? "烬炉工坊   /   最终演练" : "余 烬 修 复 所";
+            Text(new Rect(x+15,20,width-27,24),head,14,accent);
+            Text(new Rect(x+15,44,width-28,43),level.Objective,15,paper);
+            if(!training)return;
+            Text(new Rect(x+16,91,140,18),level.LessonSkillDone?"技能  ·  已完成":"技能  ·  练习中",12,level.LessonSkillDone?accent:muted);
+            Text(new Rect(x+155,91,163,18),level.LessonHitDone?"武器命中  ·  已完成":"武器命中  ·  练习中",12,level.LessonHitDone?accent:muted);
+            for(int i=0;i<5;i++)
+            {
+                float segment=(width-44)/5;
+                Fill(new Rect(x+15+i*(segment+3),121,segment,3),i<=lesson?ShifterPlayer.Colors[i]:washed);
+            }
         }
         void TextWithShadow(Rect r,string s,int size)
         {

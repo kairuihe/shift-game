@@ -38,6 +38,8 @@ namespace ShifterGame
         LineRenderer preview, impactPreview;
         Light sigilLight;
         Transform traceWeapon;
+        readonly Transform[] effectSockets=new Transform[5];
+        float nextChargeInk;
         Vector3 planar, lastSafe;
         float vertical, attackStart, chargeDuration, shiftStart, shadowUntil, lightUntil, animationUntil, damageGrace, nextComboAt, fastNovaUntil;
         float dashLeft;
@@ -63,6 +65,8 @@ namespace ShifterGame
                 models[i] = ShifterAssets.Model(Names[i], transform);
                 if (models[i] == null) continue;
                 poses[i] = new ShifterPose(models[i]);
+                foreach(var bone in models[i].GetComponentsInChildren<Transform>(true))
+                    if(bone.name=="EffectSocket") { effectSockets[i]=bone; break; }
                 models[i].SetActive(i == 0);
             }
             if (models[4] != null)
@@ -226,7 +230,14 @@ namespace ShifterGame
                 if (Form == 1 && fastNovaUntil > Time.time) { chargeDuration -= .3f; fastNovaUntil = 0; }
                 chargeCue = true; Cue("charge");
             }
-            if (Charging && Charge01 >= 1 && !fullCue) { fullCue = true; Cue("full"); }
+            bool full=Charging && Charge01>=1 && !fullCue;
+            if (Charging && (full || Time.time>=nextChargeInk))
+            {
+                var socket=WeaponEffectPoint;
+                ShifterInk.InScene()?.Charge(Form,socket,Charge01,full);
+                if(full) { fullCue=true; Cue("full"); }
+                nextChargeInk=Time.time+.085f;
+            }
             if (attackHeld && mouse.leftButton.wasReleasedThisFrame)
             {
                 float duration = Time.time-attackStart;
@@ -237,6 +248,7 @@ namespace ShifterGame
         }
 
         Vector3 Launch => transform.position + Vector3.up*1.04f;
+        Vector3 WeaponEffectPoint => effectSockets[Form]?effectSockets[Form].position:Launch+Aim*.43f;
         Vector3 ShotDirection()
         {
             Vector3 target = AimPoint + (aimAtEnemy ? Vector3.zero : Vector3.up*.85f);
@@ -257,6 +269,7 @@ namespace ShifterGame
             Vector3 dir = Aim;
             transform.rotation = Quaternion.LookRotation(dir);
             Animate("Attack", charged ? .5f : .36f, true);
+            if(Form==1 || Form==3 || Form==4) ShifterInk.InScene()?.Release(Form,WeaponEffectPoint,dir,charged);
             switch (Form)
             {
                 case 0:
@@ -309,13 +322,14 @@ namespace ShifterGame
             }
             float range = form == 0 || charged ? 3f : 2f;
             float angle = form == 0 || charged ? 100f : 80f;
-            ShifterCombat.Arc(Stage,feet+Vector3.up*.15f,direction,range,angle,Colors[form]);
+            ShifterInk.InScene()?.Slash(form==0,feet,direction,range,charged);
             foreach (var foe in ShifterEnemy.Active)
             {
                 if (!ShifterCombat.InCone(feet, direction,foe,range,angle)) continue;
                 float damage = form == 0 ? baseDamage[0] : charged ? Mathf.Lerp(30,45,p) : baseDamage[2];
                 foe.Hit(damage,form==0 ? direction*2.4f : Vector3.zero,
-                    form==2 && charged && p>=1 ? .5f:0, form==2 && charged && p<1 ? 1.5f:0);
+                    form==2 && charged && p>=1 ? .5f:0, form==2 && charged && p<1 ? 1.5f:0,
+                    attackingForm:form,incoming:direction,heavy:charged);
             }
         }
 
@@ -331,13 +345,13 @@ namespace ShifterGame
                 case 1: lightUntil=Time.time+10; break;
                 case 2:
                     float length = ShifterCombat.StaticReach(Launch,Aim,5);
-                    ShifterCombat.Beam(Stage,Launch,Launch+Aim*length,Colors[2],.2f);
+                    ShifterInk.InScene()?.FrostJet(Launch,Launch+Aim*length);
                     foreach (var foe in ShifterEnemy.Active)
                     {
                         Vector3 delta = foe.Chest-Launch;
                         float ahead = Vector3.Dot(delta,Aim);
                         if (!foe.Alive || ahead < 0 || ahead > length+.15f || (delta-Aim*ahead).magnitude>Mathf.Lerp(.55f,1.05f,ahead/5f)) continue;
-                        foe.Hit(25,Vector3.zero,1.5f);
+                        foe.Hit(25,Vector3.zero,1.5f,attackingForm:2,incoming:Aim,skill:true);
                     }
                     break;
                 case 4:
@@ -346,7 +360,7 @@ namespace ShifterGame
                     shadowOpen = true; Session.Level?.SetShadowPass(true,Body);
                     break;
             }
-            ShifterCombat.Flash(Stage,transform.position+Vector3.up*.12f,Form==1?2.6f:1.0f,Colors[Form],.33f);
+            ShifterInk.InScene()?.Cast(Form,transform.position,Aim);
             Animate("Cast",.4f,true); Cue("cast"); return true;
         }
 
@@ -371,13 +385,13 @@ namespace ShifterGame
             }
         }
 
-        public void TakeDamage(float amount)
+        public void TakeDamage(float amount,Vector3 incoming=default,Vector3? contact=null)
         {
             if (Session == null || !Session.Playing || amount<=0 || Time.time<damageGrace) return;
             Health[Form] = Mathf.Max(0,Health[Form]-amount);
             damageGrace = Time.time+.28f;
             Cue("hurt"); Animate("Hurt",.2f,true);
-            ShifterCombat.Flash(Stage,transform.position+Vector3.up*.4f,.55f,new Color(1,.3f,.24f),.22f);
+            ShifterInk.InScene()?.Received(contact ?? (Launch-incoming*.28f),incoming);
             if (Health[Form] <= 0) { CancelAttack(); Animate("Down",2f,true); Session.Die(); }
         }
 
@@ -403,7 +417,7 @@ namespace ShifterGame
             var flags = Body.Move(dashDirection*d + Vector3.down*.03f);
             dashLeft = (flags & CollisionFlags.Sides)!=0 ? 0 : Mathf.Max(0,dashLeft-d);
             foreach (var e in ShifterEnemy.Active)
-                if (e.Alive && (e.Chest-Launch).sqrMagnitude<1.8f && dashHits.Add(e)) e.Hit(25,Vector3.zero);
+                if (e.Alive && (e.Chest-Launch).sqrMagnitude<1.8f && dashHits.Add(e)) e.Hit(25,Vector3.zero,attackingForm:4,incoming:dashDirection,heavy:true);
         }
         void UpdatePose()
         {

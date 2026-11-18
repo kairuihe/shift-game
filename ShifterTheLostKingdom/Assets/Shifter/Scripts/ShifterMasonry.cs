@@ -10,6 +10,7 @@ namespace ShifterGame
         sealed class Faces
         {
             public readonly List<Vector3> Vertices = new List<Vector3>();
+            public readonly List<Vector2> UV = new List<Vector2>();
             public readonly List<int> Indices = new List<int>();
         }
         readonly Dictionary<Material, Faces> faces = new Dictionary<Material, Faces>();
@@ -19,11 +20,36 @@ namespace ShifterGame
                 faces.Add(m, group = new Faces());
             return group;
         }
+        static void MapFace(Faces face, int first, bool paving)
+        {
+            var v = face.Vertices;
+            var origin = v[first];
+            var n = Vector3.Cross(v[first+1]-origin,v[first+2]-origin).normalized;
+            bool top = Mathf.Abs(n.y)>=Mathf.Max(Mathf.Abs(n.x),Mathf.Abs(n.z));
+            bool side = Mathf.Abs(n.x)>Mathf.Abs(n.z);
+            // Break up the repeated quarry grain between separate paving slabs.
+            var shift = Vector2.zero;
+            float flip = 1;
+            if (top && paving)
+            {
+                int hash = Mathf.RoundToInt(origin.x*97) ^ Mathf.RoundToInt(origin.z*397);
+                shift = new Vector2((hash & 31)*.289f,((hash >> 5)&31)*.357f);
+                flip = (hash & 2)==0 ? 1f : -1f;
+            }
+            for (int i=first; i<v.Count; i++)
+            {
+                var p=v[i];
+                var uv = top ? new Vector2(p.x*flip,p.z) :
+                    side ? new Vector2(p.z,p.y) : new Vector2(p.x,p.y);
+                face.UV.Add(uv+shift);
+            }
+        }
         public void Triangle(Material m, Vector3 a, Vector3 b, Vector3 c)
         {
             var f = For(m);
             int i = f.Vertices.Count;
             f.Vertices.Add(a); f.Vertices.Add(b); f.Vertices.Add(c);
+            MapFace(f,i,false);
             f.Indices.Add(i); f.Indices.Add(i + 1); f.Indices.Add(i + 2);
         }
         public void Quad(Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
@@ -31,6 +57,7 @@ namespace ShifterGame
             var f = For(m);
             int i = f.Vertices.Count;
             f.Vertices.Add(a); f.Vertices.Add(b); f.Vertices.Add(c); f.Vertices.Add(d);
+            MapFace(f,i,m.name.StartsWith("Paving",System.StringComparison.Ordinal));
             f.Indices.Add(i); f.Indices.Add(i + 1); f.Indices.Add(i + 2);
             f.Indices.Add(i); f.Indices.Add(i + 2); f.Indices.Add(i + 3);
         }
@@ -81,7 +108,10 @@ namespace ShifterGame
                 var f=pair.Value;
                 var mesh=new Mesh {name="Workshop • "+pair.Key.name, indexFormat=f.Vertices.Count>65535?IndexFormat.UInt32:IndexFormat.UInt16};
                 mesh.SetVertices(f.Vertices); mesh.SetTriangles(f.Indices,0);
-                mesh.RecalculateNormals(); mesh.RecalculateBounds();
+                mesh.RecalculateNormals();
+                mesh.SetUVs(0,f.UV);
+                mesh.RecalculateTangents();
+                mesh.RecalculateBounds();
                 var go=new GameObject(pair.Key.name,typeof(MeshFilter),typeof(MeshRenderer));
                 go.transform.SetParent(parent,false);
                 go.GetComponent<MeshFilter>().sharedMesh=mesh;

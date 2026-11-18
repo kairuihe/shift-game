@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using Object = UnityEngine.Object;
 
 namespace ShifterGame
 {
-    internal enum ShifterShot { Bolt, Nova, Seed, Blade, Arrow, Wave, Cage, Ring, Stroke }
+    internal enum ShifterShot { Bolt, Nova, Seed, Blade, Arrow, Wave, Cage, Ring }
 
     // Effects belong to the current repairworks instance so checkpoint reloads clean them up together.
     public sealed class ShifterCombat : MonoBehaviour
@@ -19,9 +18,8 @@ namespace ShifterGame
         Vector3 start, end, heading;
         float range, travelled, speed, damage, power, age, lifetime, size;
         bool returning;
-        Color color;
-        LineRenderer line, tail;
-        Transform token;
+        LineRenderer line;
+        float nextInk;
         Transform stage;
 
         static Material FxMaterial
@@ -54,22 +52,12 @@ namespace ShifterGame
             Tint(l,color);return l;
         }
 
-        internal static Transform Token(string title,Transform parent,float radius,Color color)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            var col = go.GetComponent<Collider>(); col.enabled=false; Object.Destroy(col);
-            go.name=title;go.transform.SetParent(parent,false);go.transform.localScale=Vector3.one*(radius*2);
-            var renderer=go.GetComponent<Renderer>();renderer.sharedMaterial=FxMaterial;
-            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            Tint(renderer,color);return go.transform;
-        }
-
-        static ShifterCombat Effect(Transform parent, ShifterShot kind, Vector3 point, Color color)
+        static ShifterCombat Effect(Transform parent, ShifterShot kind, Vector3 point)
         {
             var go=new GameObject(kind.ToString());
             go.transform.SetParent(parent,true);go.transform.position=point;
             var fx=go.AddComponent<ShifterCombat>();
-            fx.kind=kind;fx.start=point;fx.stage=parent;fx.color=color;
+            fx.kind=kind;fx.start=point;fx.stage=parent;
             return fx;
         }
 
@@ -144,56 +132,39 @@ namespace ShifterGame
 
         internal static void Flash(Transform parent,Vector3 point,float radius,Color color,float seconds)
         {
-            var fx=Effect(parent,ShifterShot.Ring,point,color);
+            var fx=Effect(parent,ShifterShot.Ring,point);
             fx.size=radius;fx.lifetime=seconds;
             fx.line=NewLine("Ripple",fx.transform,.075f,color);
             Circle(fx.line,point,.12f);
         }
-        internal static void Arc(Transform parent,Vector3 point,Vector3 direction,float range,float angle,Color color)
-        {
-            var fx=Effect(parent,ShifterShot.Stroke,point,color);fx.lifetime=.2f;
-            fx.line=NewLine("Edge",fx.transform,.085f,color);Fan(fx.line,point,direction,range,angle);
-        }
-        internal static void Beam(Transform parent,Vector3 from,Vector3 to,Color color,float seconds)
-        {
-            var fx=Effect(parent,ShifterShot.Stroke,from,color);fx.lifetime=seconds;
-            fx.line=NewLine("Ray",fx.transform,.20f,color);
-            fx.line.positionCount=2;fx.line.SetPosition(0,from);fx.line.SetPosition(1,to);
-        }
-
         internal static void Projectile(Transform parent,ShifterPlayer player,ShifterShot kind,Vector3 origin,Vector3 heading,
             float range,float speed,float damage,float power)
         {
-            Color color = ShifterPlayer.Colors[kind==ShifterShot.Blade?4:1];
-            var fx=Effect(parent,kind,origin,color);
+            var fx=Effect(parent,kind,origin);
             fx.player=player;fx.heading=heading.normalized;fx.range=range;fx.speed=speed;fx.damage=damage;fx.power=power;
-            if (kind==ShifterShot.Blade)
-                fx.line=NewLine("Four blades",fx.transform,.085f,color);
-            else fx.token=Token("Core",fx.transform,kind==ShifterShot.Nova?.22f:.105f,color);
-            fx.tail=NewLine("Wake",fx.transform,.045f,color);
+            ShifterInk.InScene()?.Missile(kind,fx.transform,fx.heading,power);
         }
 
         internal static void Seed(Transform parent,ShifterPlayer player,Vector3 origin,Vector3 end,float damage,float power)
         {
-            var fx=Effect(parent,ShifterShot.Seed,origin,ShifterPlayer.Colors[3]);
+            var fx=Effect(parent,ShifterShot.Seed,origin);
             fx.player=player;fx.end=end;fx.damage=damage;fx.power=power;
             fx.lifetime=Mathf.Lerp(.35f,.80f,Mathf.Clamp01(Vector3.Distance(origin,end)/7));
-            fx.token=Token("Seed pod",fx.transform,.15f,fx.color);
-            fx.tail=NewLine("Vine tail",fx.transform,.045f,fx.color);
+            ShifterInk.InScene()?.Missile(ShifterShot.Seed,fx.transform,Vector3.zero,power);
         }
         internal static void Arrow(Transform parent,ShifterEnemy shooter,ShifterPlayer player,Vector3 origin,Vector3 heading)
         {
-            var fx=Effect(parent,ShifterShot.Arrow,origin,new Color(1f,.33f,.21f));
+            var fx=Effect(parent,ShifterShot.Arrow,origin);
             fx.shooter=shooter;fx.player=player;fx.heading=heading.normalized;
             fx.speed=7.2f;fx.range=16;fx.damage=12;
-            fx.token=Token("Cinder",fx.transform,.12f,fx.color);fx.tail=NewLine("Tracer",fx.transform,.06f,fx.color);
+            ShifterInk.InScene()?.Missile(ShifterShot.Arrow,fx.transform,fx.heading,0);
         }
 
         internal static void Wave(Transform parent,ShifterPlayer player,Vector3 origin,float range,float damage,bool stun)
         {
-            var fx=Effect(parent,ShifterShot.Wave,origin+Vector3.up*.13f,ShifterPlayer.Colors[0]);
+            var fx=Effect(parent,ShifterShot.Wave,origin+Vector3.up*.13f);
             fx.player=player;fx.size=range;fx.damage=damage;fx.power=stun?1:0;fx.lifetime=.45f;
-            fx.line=NewLine("Pressure front",fx.transform,.13f,fx.color);
+            ShifterInk.InScene()?.Shock(origin,.35f,0);
         }
 
         void Update()
@@ -204,8 +175,6 @@ namespace ShifterGame
             {
                 case ShifterShot.Ring:
                     Circle(line,start,Mathf.Lerp(.06f,size,age/lifetime));line.widthMultiplier=.075f*(1-Mathf.Clamp01(age/lifetime));
-                    if (age>=lifetime) Destroy(gameObject); break;
-                case ShifterShot.Stroke:
                     if (age>=lifetime) Destroy(gameObject); break;
                 case ShifterShot.Wave: UpdateWave(); break;
                 case ShifterShot.Seed: UpdateSeed(); break;
@@ -218,13 +187,17 @@ namespace ShifterGame
         void UpdateWave()
         {
             float r=Mathf.Lerp(.28f,size,age/lifetime);
-            Circle(line,start,r);
+            if(age>=nextInk)
+            {
+                ShifterInk.InScene()?.Shock(start,r,Mathf.Clamp01(age/lifetime));
+                nextInk=age+.085f;
+            }
             foreach (var e in ShifterEnemy.Active)
             {
                 Vector3 d=e.transform.position-start;
                 if (!e.Alive || Mathf.Abs(d.y)>1.4f || Vector3.ProjectOnPlane(d,Vector3.up).magnitude>r+.15f ||
                     touched.Contains(e) || !Clear(start+Vector3.up*.7f,e.Chest)) continue;
-                touched.Add(e);e.Hit(damage,d.normalized*3,0,0,0,power>0?.8f:0);
+                touched.Add(e);e.Hit(damage,d.normalized*3,stun:power>0?.8f:0,attackingForm:0,incoming:d,heavy:true);
             }
             if (age>=lifetime) Destroy(gameObject);
         }
@@ -241,8 +214,9 @@ namespace ShifterGame
                 var foe=hit.collider.GetComponentInParent<ShifterEnemy>();
                 var victim=hit.collider.GetComponentInParent<ShifterPlayer>();
                 if (kind==ShifterShot.Bolt && foe!=null && foe.Alive)
-                { foe.Hit(damage,Vector3.zero); if (power>0 && player!=null) player.NovaBonus(); }
-                if (kind==ShifterShot.Arrow && victim!=null) victim.TakeDamage(damage);
+                { foe.Hit(damage,Vector3.zero,attackingForm:1,incoming:heading,contact:hit.point); if (power>0 && player!=null) player.NovaBonus(); }
+                if (kind==ShifterShot.Arrow && victim!=null) victim.TakeDamage(damage,heading,hit.point);
+                if(foe==null && victim==null) ShifterInk.InScene()?.Deflect(hit.point,hit.normal,1);
             }
             else transform.position+=heading*distance;
             travelled+=distance;
@@ -253,15 +227,15 @@ namespace ShifterGame
                 float radius=Mathf.Lerp(1,2,power);
                 Vector3 center=transform.position-heading*.06f;
                 Blast(center,radius,damage, power>=1 ? 1.5f:0, 0);
-                Flash(stage,center,radius,color,.26f);
+                ShifterInk.InScene()?.Bloom(center,radius,false,.35f);
             }
             Destroy(gameObject);
         }
         void Tail(Vector3 from, Vector3 to)
         {
-            if (tail==null) return;
-            Vector3 d=to-from;
-            tail.positionCount=2;tail.SetPosition(0,to-d.normalized*Mathf.Min(.5f,(to-start).magnitude));tail.SetPosition(1,to);
+            if(age<nextInk || (to-from).sqrMagnitude<.00001f) return;
+            ShifterInk.InScene()?.Wake(kind,to,(to-from).normalized);
+            nextInk=age+.068f;
         }
         void Blast(Vector3 center,float radius,float hit,float push,float slow)
         {
@@ -271,7 +245,7 @@ namespace ShifterGame
                 Vector3 nearest=e.Body.bounds.ClosestPoint(center);
                 if ((nearest-center).magnitude>radius || !Clear(center+Vector3.up*.11f,e.Chest)) continue;
                 Vector3 delta=(e.Chest-center).normalized;
-                e.Hit(hit,Vector3.ProjectOnPlane(delta,Vector3.up)*push,0,slow);
+                e.Hit(hit,Vector3.ProjectOnPlane(delta,Vector3.up)*push,slow:slow,attackingForm:kind==ShifterShot.Seed?3:1,incoming:delta,heavy:power>=.95f);
             }
         }
         void UpdateSeed()
@@ -289,12 +263,11 @@ namespace ShifterGame
             if (blocked && Ground(center+Vector3.up*.1f,5,out var floor)) center=floor+Vector3.up*.07f;
             float r=power<0?1.5f:Mathf.Lerp(1.5f,2.5f,power);
             Blast(center,r,damage,0,power<0?1:0);
-            Flash(stage,center,r,color,.28f);
+            ShifterInk.InScene()?.Bloom(center,r,true,power<0?.45f:Mathf.Lerp(1.5f,3f,power));
             if (power>=0)
             {
-                var zone=Effect(stage,ShifterShot.Cage,center,color);
+                var zone=Effect(stage,ShifterShot.Cage,center);
                 zone.size=r;zone.power=power;zone.lifetime=Mathf.Lerp(1.5f,3f,power);
-                zone.line=NewLine("Woven brambles",zone.transform,.045f,color);Circle(zone.line,center,r);
                 zone.UpdateCage();
             }
             Destroy(gameObject);
@@ -327,17 +300,11 @@ namespace ShifterGame
                 if(!e.Alive || touched.Contains(e)) continue;
                 Vector3 closest=prev+heading*Mathf.Clamp(Vector3.Dot(e.Chest-prev,heading),0,allowed);
                 if ((e.Chest-closest).sqrMagnitude>.65f*.65f) continue;
-                touched.Add(e);e.Hit(damage,Vector3.zero);
+                touched.Add(e);e.Hit(damage,Vector3.zero,attackingForm:4,incoming:heading,heavy:power>=.95f);
             }
             transform.position=next;Tail(prev,next);
-            const int tips=8;line.positionCount=tips+1;
-            for(int i=0;i<=tips;i++)
-            {
-                float a=i*Mathf.PI*.25f+age*21;
-                float rad=i%2==0?.4f:.11f;
-                line.SetPosition(i,next+new Vector3(Mathf.Sin(a)*rad,0,Mathf.Cos(a)*rad));
-            }
             bool wall=allowed<distance-.002f;
+            if(wall) ShifterInk.InScene()?.Deflect(next,-heading,4);
             if(returning)
             {
                 if(wall || (home-next).sqrMagnitude<.16f) FinishBlade();

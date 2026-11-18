@@ -158,20 +158,26 @@ namespace ShifterGame
             {
                 Vector3 toward=player.transform.position-transform.position;
                 var flat=Vector3.ProjectOnPlane(toward,Vector3.up);
-                ShifterCombat.Arc(transform.parent,transform.position+Vector3.up*.1f,attackDir,guardReach,88,intentColor);
+                ShifterInk.InScene()?.Slash(false,transform.position,attackDir,guardReach,false,true);
                 Session.Cue("swing",Chest);
                 if(flat.magnitude<=guardReach+.22f && Mathf.Abs(toward.y)<1.45f &&
                     (flat.sqrMagnitude<.2f || Vector3.Angle(attackDir,flat)<49) && LineOfSight(player.transform.position+Vector3.up*.88f))
-                    player.TakeDamage(guardDamage);
+                    player.TakeDamage(guardDamage,attackDir);
             }
         }
         void CancelWindup() { windup=0;if(warning!=null) warning.enabled=false; }
-        public void Hit(float damage,Vector3 push,float freeze=0,float slow=0,float root=0,float stun=0)
+        public void Hit(float damage,Vector3 push,float freeze=0,float slow=0,float root=0,float stun=0,
+            int attackingForm=-1,Vector3 incoming=default,Vector3? contact=null,bool skill=false,bool heavy=false)
         {
             if(!Alive || damage<=0) return;
             Health=Mathf.Max(0,Health-damage);
-            Session?.Cue("hit",Chest);
-            ShifterCombat.Flash(transform.parent,Chest,.4f,new Color(1,.76f,.46f),.17f);
+            if(attackingForm>=0)
+            {
+                Vector3 dir=incoming.sqrMagnitude>.001f?incoming.normalized:transform.forward;
+                ShifterInk.InScene()?.Contact(attackingForm,contact ?? (Chest-dir*.31f),dir,heavy);
+                if(!skill) Session?.Level?.RecordWeaponHit(attackingForm,this);
+            }
+            else Session?.Cue("hit",Chest);
             if(Health<=0)
             {
                 Alive=false;Alerted=false;CancelWindup();Body.enabled=false;

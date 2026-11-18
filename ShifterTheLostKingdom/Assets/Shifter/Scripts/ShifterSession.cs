@@ -10,13 +10,14 @@ namespace ShifterGame
     [Serializable]
     public class WorkshopSave
     {
-        public int version = 1;
+        public int version = 2;
         public int flags;
         public int form;
         public float[] health;
         public float[] cooldown;
         public bool completed;
-        public bool Valid => version == 1 && form >= 0 && form < 5 && flags >= 0 && flags < 64
+        public bool Valid => ((version == 1 && flags < 64) || (version == 2 && flags < 8192))
+            && form >= 0 && form < 5 && flags >= 0
             && health != null && health.Length == 5 && cooldown != null && cooldown.Length == 5;
     }
 
@@ -42,7 +43,7 @@ namespace ShifterGame
         WorkshopAudio sound;
         Camera view;
         Vector3 follow, followVelocity;
-        readonly Vector3 cameraOffset = new Vector3(7.8f, 13.8f, -15.2f);
+        public static readonly Vector3 CameraOffset = new Vector3(0, 13.8f, -16f);
         public Camera View => view;
 
         void Awake()
@@ -202,8 +203,8 @@ namespace ShifterGame
             Vector3 target = Player.transform.position;
             target.y = Mathf.Max(0, target.y) * .48f;
             follow = snap ? target : Vector3.SmoothDamp(follow, target, ref followVelocity, .14f);
-            view.transform.position = follow + cameraOffset;
-            view.transform.rotation = Quaternion.LookRotation(-cameraOffset, Vector3.up);
+            view.transform.position = follow + CameraOffset;
+            view.transform.rotation = Quaternion.LookRotation(-CameraOffset, Vector3.up);
         }
         void OnDestroy()
         {

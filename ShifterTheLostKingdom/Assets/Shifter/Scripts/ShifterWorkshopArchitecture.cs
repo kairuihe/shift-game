@@ -18,6 +18,7 @@ namespace ShifterGame
             if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",metal>.05f?.42f:.16f);
             if(glow>0 && mat.HasProperty("_EmissionColor"))
             { mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",tint*glow); }
+            WorkshopSurface.Apply(mat);
             owned.Add(mat);return mat;
         }
         void Palette()
@@ -68,7 +69,7 @@ namespace ShifterGame
             Platform("Repair floor",-8.2f,8.2f,-8.95f,4,0);
             Platform("North bank",-8.2f,8.2f,8,20.6f,0);
             Platform("Upper aqueduct",4.12f,7.3f,3.8f,13.45f,Deck);
-            Stairs(); Canal(); HarbourBasin(); Foyer(); WatchGallery(); ServiceBay(); Gate(); Surroundings();
+            Stairs(); Canal(); HarbourBasin(); Foyer(); WatchGallery(); ServiceBay(); Gate(); BuildTrainingArchitecture(); Surroundings();
             masonry.Bake(Node("Stonework, metalwork and inlays",shell),owned);
             masonry=null;
         }
@@ -147,7 +148,7 @@ namespace ShifterGame
         {
             // The entire yard sits in a stone-lined receiving basin. The apron and galleries
             // continue below pavement level so the broken canal reads as water between buildings.
-            masonry.Box(water,0,-1.63f,6,145,.32f,150);
+            masonry.Box(water,0,-1.63f,42,145,.32f,202);
             var random=new System.Random(1708);
             for(int i=0;i<360;i++)
             {
@@ -349,7 +350,7 @@ namespace ShifterGame
         {
             for(int i=0;i<10;i++)
             {
-                float x=-32+i*7.4f,z=34+(i%3)*3.8f,h=3.8f+(i*7%9)*.49f,baseY=-3.9f;
+                float x=-32+i*7.4f,z=120+(i%3)*3.8f,h=3.8f+(i*7%9)*.49f,baseY=-3.9f;
                 masonry.Box(distant,x,baseY+h*.43f,z,4.45f,h*.86f,4.6f);
                 masonry.Box(foundation,x,baseY+h*.86f,z,4.7f,.25f,4.75f);
                 masonry.Column(distant,new Vector3(x,baseY+h*.88f,z),1.88f,1.45f,h*.4f,8);

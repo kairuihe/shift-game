@@ -101,6 +101,24 @@ namespace ShifterGame
                 Require(Physics.GetIgnoreCollision(body,gate.collider), "Trace opens the player's gate collision pair");
                 level.SetShadowPass(false, body);
                 Require(!Physics.GetIgnoreCollision(body,gate.collider), "grille collision returns after shadow ends");
+                Require(level.ActiveLesson==-1 && level.CompletedLessons==0,"legacy canal saves enter the five trials through the north gate");
+                Require(!Floor(0,.4f,70.5f,out _),"overgrown canal needs Flora to grow a bridge");
+                level.RestoreCheckpoint(8191);
+                Physics.SyncTransforms();
+                Require(level.ActiveLesson==5 && level.CompletedLessons==5,"five finished lessons survive checkpoint restoration");
+                for(int i=0;i<165;i++)
+                {
+                    float z=21f+i*.52f;
+                    if(Mathf.Abs(z-82.7f)<.75f)continue;
+                    Standing(0,0,z);
+                }
+                Require(Physics.Raycast(new Vector3(0,1.02f,81.5f),Vector3.forward,out var secondGrille,2),
+                    "the final shadow gate has a real phaseable collider");
+                level.SetShadowPass(true,body);
+                Require(Physics.GetIgnoreCollision(body,secondGrille.collider),"Trace can phase the foundry gate");
+                level.SetShadowPass(false,body);
+                Require(!Physics.GetIgnoreCollision(body,secondGrille.collider),"foundry gate becomes solid again");
+                Debug.Log("FOUNDRY GEOMETRY PASS • five halls, masterwork court, walkable vine span, both shadow gates and legacy restoration.");
                 Debug.Log("WORKSHOP GEOMETRY PASS • 106 floor and clearance samples, entry jump, empty canal, embedded keystone, stair and ladder landings, shadow grille.");
             }
             finally { EditorSceneManager.OpenScene(WorkshopBuild.ScenePath, OpenSceneMode.Single); }
