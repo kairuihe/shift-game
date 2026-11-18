@@ -42,7 +42,7 @@ namespace ShifterGame
         static Arrival next;
         WorkshopAudio sound;
         Camera view;
-        Vector3 follow, followVelocity;
+        float supportedHeight;
         // Pitch down from the horizontal while keeping north at the top of the screen.
         public static readonly Vector3 CameraOffset = Quaternion.Euler(29f, 0f, 0f) * (Vector3.back * 21.13f);
         public Camera View => view;
@@ -55,7 +55,7 @@ namespace ShifterGame
             Music = PlayerPrefs.GetFloat("workshop.music", Music);
             AudioListener.volume = Master;
             Time.timeScale = 1f;
-            Application.targetFrameRate = 60;
+            Application.targetFrameRate = QualitySettings.vSyncCount > 0 ? -1 : 60;
             Level = GetComponentInChildren<ShifterLevel>(true);
             view = GetComponentInChildren<Camera>(true);
             sound = gameObject.AddComponent<WorkshopAudio>();
@@ -88,7 +88,6 @@ namespace ShifterGame
                     Player.ReadyAt[i] = Time.time + (arrival == Arrival.Retry ? 0 : saved.cooldown[i]);
                 }
             }
-            follow = Player.transform.position;
             MoveCamera(true);
             SetScreen(ScreenState.Playing);
             if (arrival == Arrival.New) Save(false);
@@ -201,11 +200,16 @@ namespace ShifterGame
         void LateUpdate() { if (Playing && Player) MoveCamera(false); }
         void MoveCamera(bool snap)
         {
-            Vector3 target = Player.transform.position;
-            target.y = Mathf.Max(0, target.y) * .48f;
-            follow = snap ? target : Vector3.SmoothDamp(follow, target, ref followVelocity, .14f);
-            view.transform.position = follow + CameraOffset;
-            view.transform.rotation = Quaternion.LookRotation(-CameraOffset, Vector3.up);
+            Vector3 focus = Player.transform.position;
+            // Track the player's final planar position for this frame. Jumps stay relative to the floor.
+            if (snap || Player.OnLadder || Player.Body.isGrounded)
+                supportedHeight = Mathf.Max(0f, focus.y);
+
+            float targetHeight = supportedHeight * .48f;
+            float previousHeight = view.transform.position.y - CameraOffset.y;
+            focus.y = snap ? targetHeight : Mathf.Lerp(previousHeight, targetHeight, 1f - Mathf.Exp(-9f * Time.deltaTime));
+            view.transform.position = focus + CameraOffset;
+            if (snap) view.transform.rotation = Quaternion.LookRotation(-CameraOffset, Vector3.up);
         }
         void OnDestroy()
         {

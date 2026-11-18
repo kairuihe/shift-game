@@ -23,7 +23,10 @@ namespace ShifterGame
             camera.transform.rotation=Quaternion.LookRotation(-ShifterSession.CameraOffset,Vector3.up);
             camera.orthographicSize=6.55f;
             camera.backgroundColor=new Color(.16f,.24f,.27f);
-            camera.GetUniversalAdditionalCameraData().renderPostProcessing=true;
+            var cameraData=camera.GetUniversalAdditionalCameraData();
+            cameraData.renderPostProcessing=true;
+            cameraData.antialiasing=AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            cameraData.antialiasingQuality=AntialiasingQuality.High;
             var sun=RenderSettings.sun;
             sun.transform.rotation=Quaternion.Euler(39,-54,0);
             sun.color=new Color(1f,.84f,.63f);
