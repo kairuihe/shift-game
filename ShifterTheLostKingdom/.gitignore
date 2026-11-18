@@ -1,0 +1,12 @@
+/[Ll]ibrary/
+/[Tt]emp/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Oo]bj/
+/[Bb]uilds*/
+/[Mm]emoryCaptures/
+.DS_Store
+*.csproj
+*.sln*
+*.blend1
+.vs/

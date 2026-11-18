@@ -1,0 +1,385 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace ShifterGame
+{
+    internal enum ShifterShot { Bolt, Nova, Seed, Blade, Arrow, Wave, Cage, Ring, Stroke }
+
+    // Effects belong to the current repairworks instance so checkpoint reloads clean them up together.
+    public sealed class ShifterCombat : MonoBehaviour
+    {
+        static Material fxMaterial;
+        static MaterialPropertyBlock tintBlock;
+        readonly HashSet<ShifterEnemy> touched = new HashSet<ShifterEnemy>();
+        ShifterShot kind;
+        ShifterPlayer player;
+        ShifterEnemy shooter;
+        Vector3 start, end, heading;
+        float range, travelled, speed, damage, power, age, lifetime, size;
+        bool returning;
+        Color color;
+        LineRenderer line, tail;
+        Transform token;
+        Transform stage;
+
+        static Material FxMaterial
+        {
+            get
+            {
+                if (fxMaterial == null)
+                {
+                    fxMaterial = Resources.Load<Material>("Shifter/CombatInk");
+                }
+                return fxMaterial;
+            }
+        }
+
+        internal static void Tint(Renderer renderer, Color color)
+        {
+            if (tintBlock == null) tintBlock = new MaterialPropertyBlock();
+            tintBlock.Clear();
+            tintBlock.SetColor("_BaseColor",color); tintBlock.SetColor("_Color",color);
+            renderer.SetPropertyBlock(tintBlock);
+        }
+
+        internal static LineRenderer NewLine(string title,Transform parent,float width,Color color)
+        {
+            var go = new GameObject(title);go.transform.SetParent(parent,false);
+            var l = go.AddComponent<LineRenderer>();
+            l.useWorldSpace=true;l.widthMultiplier=width;l.numCapVertices=3;l.numCornerVertices=2;
+            l.positionCount=0;l.sharedMaterial=FxMaterial;
+            l.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;l.receiveShadows=false;
+            Tint(l,color);return l;
+        }
+
+        internal static Transform Token(string title,Transform parent,float radius,Color color)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            var col = go.GetComponent<Collider>(); col.enabled=false; Object.Destroy(col);
+            go.name=title;go.transform.SetParent(parent,false);go.transform.localScale=Vector3.one*(radius*2);
+            var renderer=go.GetComponent<Renderer>();renderer.sharedMaterial=FxMaterial;
+            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            Tint(renderer,color);return go.transform;
+        }
+
+        static ShifterCombat Effect(Transform parent, ShifterShot kind, Vector3 point, Color color)
+        {
+            var go=new GameObject(kind.ToString());
+            go.transform.SetParent(parent,true);go.transform.position=point;
+            var fx=go.AddComponent<ShifterCombat>();
+            fx.kind=kind;fx.start=point;fx.stage=parent;fx.color=color;
+            return fx;
+        }
+
+        public static bool FirstHit(Vector3 origin,Vector3 direction,float distance,Transform ignored,out RaycastHit hit)
+        {
+            hit=default;
+            if (distance<=0 || direction.sqrMagnitude<.0001f) return false;
+            float best=float.PositiveInfinity;
+            foreach(var candidate in Physics.RaycastAll(origin,direction,distance,~0,QueryTriggerInteraction.Ignore))
+            {
+                if (ignored != null && candidate.collider.transform.IsChildOf(ignored)) continue;
+                if (candidate.distance<best) { best=candidate.distance;hit=candidate; }
+            }
+            return !float.IsPositiveInfinity(best);
+        }
+
+        internal static float StaticReach(Vector3 origin,Vector3 direction,float maximum)
+        {
+            float length=maximum;
+            foreach (var hit in Physics.RaycastAll(origin,direction,maximum,~0,QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider.GetComponentInParent<ShifterEnemy>()!=null || hit.collider.GetComponentInParent<ShifterPlayer>()!=null) continue;
+                length=Mathf.Min(length,hit.distance);
+            }
+            return length;
+        }
+
+        internal static bool Ground(Vector3 from,float distance,out Vector3 ground)
+        {
+            ground=from;float best=float.PositiveInfinity;
+            foreach (var hit in Physics.RaycastAll(from,Vector3.down,distance,~0,QueryTriggerInteraction.Ignore))
+            {
+                if (hit.normal.y<.52f || hit.distance>=best || hit.collider.GetComponentInParent<ShifterPlayer>()!=null || hit.collider.GetComponentInParent<ShifterEnemy>()!=null) continue;
+                best=hit.distance;ground=hit.point;
+            }
+            return !float.IsPositiveInfinity(best);
+        }
+
+        internal static bool InCone(Vector3 feet,Vector3 dir,ShifterEnemy target,float range,float angle)
+        {
+            if (!target.Alive || Mathf.Abs(target.transform.position.y-feet.y)>1.65f) return false;
+            Vector3 delta=Vector3.ProjectOnPlane(target.transform.position-feet,Vector3.up);
+            return delta.magnitude<=range+.28f && (delta.sqrMagnitude<.25f || Vector3.Angle(dir,delta)<=angle*.5f+3f)
+                && Clear(feet+Vector3.up*.87f,target.Chest);
+        }
+        static bool Clear(Vector3 from,Vector3 to)
+        {
+            Vector3 d=to-from;
+            return d.magnitude<.01f || StaticReach(from,d.normalized,d.magnitude)>=d.magnitude-.08f;
+        }
+        internal static void Circle(LineRenderer l,Vector3 center,float radius)
+        {
+            const int n=42;
+            l.positionCount=n+1;
+            for (int i=0;i<=n;i++) { float a=2*Mathf.PI*i/n;l.SetPosition(i,center+new Vector3(Mathf.Sin(a),0,Mathf.Cos(a))*radius); }
+        }
+
+        internal static void Fan(LineRenderer l,Vector3 center,Vector3 dir,float range,float angle)
+        {
+            const int n=19;
+            l.positionCount=n+3;l.SetPosition(0,center);
+            for (int i=0;i<=n;i++)
+                l.SetPosition(i+1,center+Quaternion.AngleAxis(-angle*.5f+angle*i/n,Vector3.up)*dir*range);
+            l.SetPosition(n+2,center);
+        }
+
+        internal static Vector3 ArcPoint(Vector3 from,Vector3 to,float t)
+        {
+            float peak=Mathf.Clamp(Vector3.Distance(from,to)*.29f,1,2.3f);
+            return Vector3.Lerp(from,to,t)+Vector3.up*(4*t*(1-t)*peak);
+        }
+
+        internal static void Flash(Transform parent,Vector3 point,float radius,Color color,float seconds)
+        {
+            var fx=Effect(parent,ShifterShot.Ring,point,color);
+            fx.size=radius;fx.lifetime=seconds;
+            fx.line=NewLine("Ripple",fx.transform,.075f,color);
+            Circle(fx.line,point,.12f);
+        }
+        internal static void Arc(Transform parent,Vector3 point,Vector3 direction,float range,float angle,Color color)
+        {
+            var fx=Effect(parent,ShifterShot.Stroke,point,color);fx.lifetime=.2f;
+            fx.line=NewLine("Edge",fx.transform,.085f,color);Fan(fx.line,point,direction,range,angle);
+        }
+        internal static void Beam(Transform parent,Vector3 from,Vector3 to,Color color,float seconds)
+        {
+            var fx=Effect(parent,ShifterShot.Stroke,from,color);fx.lifetime=seconds;
+            fx.line=NewLine("Ray",fx.transform,.20f,color);
+            fx.line.positionCount=2;fx.line.SetPosition(0,from);fx.line.SetPosition(1,to);
+        }
+
+        internal static void Projectile(Transform parent,ShifterPlayer player,ShifterShot kind,Vector3 origin,Vector3 heading,
+            float range,float speed,float damage,float power)
+        {
+            Color color = ShifterPlayer.Colors[kind==ShifterShot.Blade?4:1];
+            var fx=Effect(parent,kind,origin,color);
+            fx.player=player;fx.heading=heading.normalized;fx.range=range;fx.speed=speed;fx.damage=damage;fx.power=power;
+            if (kind==ShifterShot.Blade)
+                fx.line=NewLine("Four blades",fx.transform,.085f,color);
+            else fx.token=Token("Core",fx.transform,kind==ShifterShot.Nova?.22f:.105f,color);
+            fx.tail=NewLine("Wake",fx.transform,.045f,color);
+        }
+
+        internal static void Seed(Transform parent,ShifterPlayer player,Vector3 origin,Vector3 end,float damage,float power)
+        {
+            var fx=Effect(parent,ShifterShot.Seed,origin,ShifterPlayer.Colors[3]);
+            fx.player=player;fx.end=end;fx.damage=damage;fx.power=power;
+            fx.lifetime=Mathf.Lerp(.35f,.80f,Mathf.Clamp01(Vector3.Distance(origin,end)/7));
+            fx.token=Token("Seed pod",fx.transform,.15f,fx.color);
+            fx.tail=NewLine("Vine tail",fx.transform,.045f,fx.color);
+        }
+        internal static void Arrow(Transform parent,ShifterEnemy shooter,ShifterPlayer player,Vector3 origin,Vector3 heading)
+        {
+            var fx=Effect(parent,ShifterShot.Arrow,origin,new Color(1f,.33f,.21f));
+            fx.shooter=shooter;fx.player=player;fx.heading=heading.normalized;
+            fx.speed=7.2f;fx.range=16;fx.damage=12;
+            fx.token=Token("Cinder",fx.transform,.12f,fx.color);fx.tail=NewLine("Tracer",fx.transform,.06f,fx.color);
+        }
+
+        internal static void Wave(Transform parent,ShifterPlayer player,Vector3 origin,float range,float damage,bool stun)
+        {
+            var fx=Effect(parent,ShifterShot.Wave,origin+Vector3.up*.13f,ShifterPlayer.Colors[0]);
+            fx.player=player;fx.size=range;fx.damage=damage;fx.power=stun?1:0;fx.lifetime=.45f;
+            fx.line=NewLine("Pressure front",fx.transform,.13f,fx.color);
+        }
+
+        void Update()
+        {
+            if (ShifterSession.I == null || !ShifterSession.I.Playing) return;
+            age += Time.deltaTime;
+            switch(kind)
+            {
+                case ShifterShot.Ring:
+                    Circle(line,start,Mathf.Lerp(.06f,size,age/lifetime));line.widthMultiplier=.075f*(1-Mathf.Clamp01(age/lifetime));
+                    if (age>=lifetime) Destroy(gameObject); break;
+                case ShifterShot.Stroke:
+                    if (age>=lifetime) Destroy(gameObject); break;
+                case ShifterShot.Wave: UpdateWave(); break;
+                case ShifterShot.Seed: UpdateSeed(); break;
+                case ShifterShot.Cage: UpdateCage();break;
+                case ShifterShot.Blade: UpdateBlade();break;
+                default: UpdateShot();break;
+            }
+        }
+
+        void UpdateWave()
+        {
+            float r=Mathf.Lerp(.28f,size,age/lifetime);
+            Circle(line,start,r);
+            foreach (var e in ShifterEnemy.Active)
+            {
+                Vector3 d=e.transform.position-start;
+                if (!e.Alive || Mathf.Abs(d.y)>1.4f || Vector3.ProjectOnPlane(d,Vector3.up).magnitude>r+.15f ||
+                    touched.Contains(e) || !Clear(start+Vector3.up*.7f,e.Chest)) continue;
+                touched.Add(e);e.Hit(damage,d.normalized*3,0,0,0,power>0?.8f:0);
+            }
+            if (age>=lifetime) Destroy(gameObject);
+        }
+
+        void UpdateShot()
+        {
+            float distance=Mathf.Min(speed*Time.deltaTime,range-travelled);
+            Transform owner=kind==ShifterShot.Arrow?(shooter==null?null:shooter.transform):(player==null?null:player.transform);
+            Vector3 prev=transform.position;
+            bool collision=FirstHit(prev,heading,distance,owner,out var hit);
+            if (collision)
+            {
+                transform.position=hit.point;
+                var foe=hit.collider.GetComponentInParent<ShifterEnemy>();
+                var victim=hit.collider.GetComponentInParent<ShifterPlayer>();
+                if (kind==ShifterShot.Bolt && foe!=null && foe.Alive)
+                { foe.Hit(damage,Vector3.zero); if (power>0 && player!=null) player.NovaBonus(); }
+                if (kind==ShifterShot.Arrow && victim!=null) victim.TakeDamage(damage);
+            }
+            else transform.position+=heading*distance;
+            travelled+=distance;
+            Tail(prev,transform.position);
+            if (!collision && travelled<range-.001f) return;
+            if (kind==ShifterShot.Nova) 
+            {
+                float radius=Mathf.Lerp(1,2,power);
+                Vector3 center=transform.position-heading*.06f;
+                Blast(center,radius,damage, power>=1 ? 1.5f:0, 0);
+                Flash(stage,center,radius,color,.26f);
+            }
+            Destroy(gameObject);
+        }
+        void Tail(Vector3 from, Vector3 to)
+        {
+            if (tail==null) return;
+            Vector3 d=to-from;
+            tail.positionCount=2;tail.SetPosition(0,to-d.normalized*Mathf.Min(.5f,(to-start).magnitude));tail.SetPosition(1,to);
+        }
+        void Blast(Vector3 center,float radius,float hit,float push,float slow)
+        {
+            foreach (var e in ShifterEnemy.Active)
+            {
+                if (!e.Alive) continue;
+                Vector3 nearest=e.Body.bounds.ClosestPoint(center);
+                if ((nearest-center).magnitude>radius || !Clear(center+Vector3.up*.11f,e.Chest)) continue;
+                Vector3 delta=(e.Chest-center).normalized;
+                e.Hit(hit,Vector3.ProjectOnPlane(delta,Vector3.up)*push,0,slow);
+            }
+        }
+        void UpdateSeed()
+        {
+            float t=Mathf.Clamp01(age/lifetime);
+            Vector3 prev=transform.position;
+            Vector3 next=ArcPoint(start,end,t),d=next-prev;
+            // A lob passes over actors but hits solid architecture along the actual arc.
+            float len=StaticReach(prev,d.normalized,d.magnitude);
+            bool blocked=len<d.magnitude-.015f;
+            transform.position=blocked ? prev+d.normalized*len : next;
+            Tail(prev,transform.position);
+            if (!blocked && t<1) return;
+            Vector3 center=transform.position;
+            if (blocked && Ground(center+Vector3.up*.1f,5,out var floor)) center=floor+Vector3.up*.07f;
+            float r=power<0?1.5f:Mathf.Lerp(1.5f,2.5f,power);
+            Blast(center,r,damage,0,power<0?1:0);
+            Flash(stage,center,r,color,.28f);
+            if (power>=0)
+            {
+                var zone=Effect(stage,ShifterShot.Cage,center,color);
+                zone.size=r;zone.power=power;zone.lifetime=Mathf.Lerp(1.5f,3f,power);
+                zone.line=NewLine("Woven brambles",zone.transform,.045f,color);Circle(zone.line,center,r);
+                zone.UpdateCage();
+            }
+            Destroy(gameObject);
+        }
+        void UpdateCage()
+        {
+            foreach(var e in ShifterEnemy.Active)
+            {
+                if(!e.Alive || Mathf.Abs(e.transform.position.y-start.y)>1.1f ||
+                    Vector3.ProjectOnPlane(e.transform.position-start,Vector3.up).magnitude>size || !Clear(start+Vector3.up*.24f,e.Chest)) continue;
+                bool first=touched.Add(e);e.Control(0,.25f,first && power>=1?.8f:0);
+            }
+            if(age>=lifetime) Destroy(gameObject);
+        }
+        void UpdateBlade()
+        {
+            if (player==null) { Destroy(gameObject); return; }
+            Vector3 prev=transform.position;
+            Vector3 home=player.transform.position+Vector3.up*1.04f;
+            if (returning)
+            {
+                if (age>3.4f || (home-prev).sqrMagnitude<.32f) { FinishBlade();return; }
+                heading=(home-prev).normalized;
+            }
+            float distance=Mathf.Min((returning?13.5f:speed)*Time.deltaTime, returning?(home-prev).magnitude:range-travelled);
+            float allowed=StaticReach(prev,heading,distance);
+            Vector3 next=prev+heading*allowed;
+            foreach(var e in ShifterEnemy.Active)
+            {
+                if(!e.Alive || touched.Contains(e)) continue;
+                Vector3 closest=prev+heading*Mathf.Clamp(Vector3.Dot(e.Chest-prev,heading),0,allowed);
+                if ((e.Chest-closest).sqrMagnitude>.65f*.65f) continue;
+                touched.Add(e);e.Hit(damage,Vector3.zero);
+            }
+            transform.position=next;Tail(prev,next);
+            const int tips=8;line.positionCount=tips+1;
+            for(int i=0;i<=tips;i++)
+            {
+                float a=i*Mathf.PI*.25f+age*21;
+                float rad=i%2==0?.4f:.11f;
+                line.SetPosition(i,next+new Vector3(Mathf.Sin(a)*rad,0,Mathf.Cos(a)*rad));
+            }
+            bool wall=allowed<distance-.002f;
+            if(returning)
+            {
+                if(wall || (home-next).sqrMagnitude<.16f) FinishBlade();
+            }
+            else
+            {
+                travelled+=allowed;
+                if(!wall && travelled<range-.005f) return;
+                if(power>=1)
+                {
+                    if(player.Form==4) player.ChaseBlade(next);
+                    FinishBlade();return;
+                }
+                returning=true;touched.Clear();
+            }
+        }
+        void FinishBlade() { player.CaughtBlade();Destroy(gameObject); }
+    }
+
+    internal sealed class ShifterPose
+    {
+        readonly Animation animation;
+        readonly Dictionary<string,string> clips=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        string last;
+        internal ShifterPose(GameObject model)
+        {
+            animation=model.GetComponentInChildren<Animation>(true);
+            if(animation==null) return;
+            foreach(AnimationState state in animation)
+            {
+                string name=state.name;int split=Mathf.Max(name.LastIndexOf('|'),name.LastIndexOf('@'));
+                string key=split<0?name:name.Substring(split+1);
+                clips[key]=name;
+            }
+        }
+        internal void Play(string action,bool restart=false)
+        {
+            if(animation==null || !clips.TryGetValue(action,out string clip)) return;
+            if(!restart && last==clip && animation.IsPlaying(clip)) return;
+            last=clip;
+            if(restart) animation[clip].normalizedTime=0;
+            animation.CrossFade(clip,.07f);
+        }
+    }
+}

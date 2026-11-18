@@ -1,0 +1,225 @@
+using System;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.InputSystem;
+
+namespace ShifterGame
+{
+    public enum ScreenState { Title, Playing, Wheel, Pause, Settings, Defeat, Complete }
+
+    [Serializable]
+    public class WorkshopSave
+    {
+        public int version = 1;
+        public int flags;
+        public int form;
+        public float[] health;
+        public float[] cooldown;
+        public bool completed;
+        public bool Valid => version == 1 && form >= 0 && form < 5 && flags >= 0 && flags < 64
+            && health != null && health.Length == 5 && cooldown != null && cooldown.Length == 5;
+    }
+
+    [DefaultExecutionOrder(-100)]
+    public sealed class ShifterSession : MonoBehaviour
+    {
+        public static ShifterSession I { get; private set; }
+        public ShifterPlayer Player;
+        public ShifterPlayer PlayerPrefab;
+        public ShifterLevel Level;
+        public ScreenState ScreenMode { get; private set; }
+        public bool Playing => ScreenMode == ScreenState.Playing;
+        public bool HasSigil { get; private set; }
+        public string Message { get; private set; }
+        public int WheelChoice;
+        public static float Master = 0.82f, Effects = 0.85f, Music = 0.38f;
+        public bool CanContinue => ReadSave() != null;
+        public ScreenState SettingsReturn { get; private set; }
+        public float MessageUntil { get; private set; }
+        const string SaveKey = "emberworkshop.tutorial.v1";
+        enum Arrival { Title, New, Continue, Retry }
+        static Arrival next;
+        WorkshopAudio sound;
+        Camera view;
+        Vector3 follow, followVelocity;
+        readonly Vector3 cameraOffset = new Vector3(7.8f, 13.8f, -15.2f);
+        public Camera View => view;
+
+        void Awake()
+        {
+            I = this;
+            Master = PlayerPrefs.GetFloat("workshop.master", Master);
+            Effects = PlayerPrefs.GetFloat("workshop.effects", Effects);
+            Music = PlayerPrefs.GetFloat("workshop.music", Music);
+            AudioListener.volume = Master;
+            Time.timeScale = 1f;
+            Application.targetFrameRate = 60;
+            Level = GetComponentInChildren<ShifterLevel>(true);
+            view = GetComponentInChildren<Camera>(true);
+            sound = gameObject.AddComponent<WorkshopAudio>();
+            gameObject.AddComponent<WorkshopUI>();
+        }
+
+        void Start()
+        {
+            var arrival = next;
+            next = Arrival.Title;
+            if (arrival == Arrival.Title)
+            {
+                SetScreen(ScreenState.Title);
+                return;
+            }
+            var saved = arrival == Arrival.New ? null : ReadSave();
+            HasSigil = saved != null && (saved.flags & 1) != 0;
+            Level.Build();
+            Player = Instantiate(PlayerPrefab,transform);
+            Player.name = "Apprentice";
+            Level.RestoreCheckpoint(saved?.flags ?? 0);
+            Player.Warp(saved == null || saved.flags == 0 ? Level.Spawn : Level.CheckpointSpawn);
+            if (saved != null)
+            {
+                Player.SelectForm(saved.form);
+                for (int i = 0; i < 5; i++)
+                {
+                    Player.Health[i] = arrival == Arrival.Retry ? ShifterPlayer.MaxHealth[i]
+                        : Mathf.Clamp(saved.health[i], 1f, ShifterPlayer.MaxHealth[i]);
+                    Player.ReadyAt[i] = Time.time + (arrival == Arrival.Retry ? 0 : saved.cooldown[i]);
+                }
+            }
+            follow = Player.transform.position;
+            MoveCamera(true);
+            SetScreen(ScreenState.Playing);
+            if (arrival == Arrival.New) Save(false);
+        }
+
+        public void StartTutorial(bool resume) => Reload(resume ? Arrival.Continue : Arrival.New);
+        public void Retry() => Reload(Arrival.Retry);
+        public void ToTitle() => Reload(Arrival.Title);
+        void Reload(Arrival destination)
+        {
+            next = destination;
+            SetScreen(ScreenState.Title);
+            SceneManager.LoadScene(gameObject.scene.buildIndex);
+        }
+
+        public void GainSigil() { HasSigil = true; }
+        public void OpenWheel()
+        {
+            if (!Playing || !HasSigil) return;
+            WheelChoice = Player.Form;
+            SetScreen(ScreenState.Wheel);
+        }
+        public void Choose(int index)
+        {
+            if (ScreenMode != ScreenState.Wheel) return;
+            Player.SelectForm(index);
+            SetScreen(ScreenState.Playing);
+        }
+        public void Pause() { if (Playing) SetScreen(ScreenState.Pause); }
+        public void Resume() => SetScreen(ScreenState.Playing);
+        public void Settings()
+        {
+            SettingsReturn = ScreenMode;
+            SetScreen(ScreenState.Settings);
+        }
+        public void CloseSettings()
+        {
+            PlayerPrefs.SetFloat("workshop.master", Master);
+            PlayerPrefs.SetFloat("workshop.effects", Effects);
+            PlayerPrefs.SetFloat("workshop.music", Music);
+            PlayerPrefs.Save();
+            SetScreen(SettingsReturn);
+        }
+        public void Die() { if (Playing) { Cue("down", Player.transform.position); SetScreen(ScreenState.Defeat); } }
+        public void Finish()
+        {
+            if (!Playing) return;
+            Save(true);
+            Cue("finish", Player.transform.position);
+            SetScreen(ScreenState.Complete);
+        }
+        public void Checkpoint() { if (Player) { Save(false); Notice("检查点已保存"); } }
+        public void Notice(string message) { Message = message; MessageUntil = Time.unscaledTime + 2.8f; }
+        public void Cue(string key, Vector3 pos) { if (sound) sound.Cue(key, pos); }
+        void Save(bool complete)
+        {
+            var data = new WorkshopSave
+            {
+                flags = Level.SaveFlags, form = Player.Form, completed = complete,
+                health = (float[])Player.Health.Clone(), cooldown = new float[5]
+            };
+            for (int i = 0; i < 5; i++) data.cooldown[i] = Mathf.Max(0, Player.ReadyAt[i] - Time.time);
+            PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(data));
+            PlayerPrefs.Save();
+        }
+        static WorkshopSave ReadSave()
+        {
+            if (!PlayerPrefs.HasKey(SaveKey)) return null;
+            try
+            {
+                var data = JsonUtility.FromJson<WorkshopSave>(PlayerPrefs.GetString(SaveKey));
+                return data != null && data.Valid ? data : null;
+            }
+            catch (ArgumentException) { return null; }
+        }
+        void SetScreen(ScreenState state)
+        {
+            if (Player && state != ScreenState.Playing) Player.CancelAttack();
+            ScreenMode = state;
+            Time.timeScale = Playing ? 1f : 0f;
+            AudioListener.pause = state == ScreenState.Pause || state == ScreenState.Wheel || state == ScreenState.Settings;
+            Cursor.visible = true;
+        }
+
+        void Update()
+        {
+            var k = Keyboard.current;
+            if (k == null) return;
+            if (ScreenMode == ScreenState.Title && k.enterKey.wasPressedThisFrame) { StartTutorial(false); return; }
+            if (ScreenMode == ScreenState.Wheel)
+            {
+                if (k.escapeKey.wasPressedThisFrame) { Resume(); return; }
+                if (k.leftArrowKey.wasPressedThisFrame) WheelChoice = (WheelChoice + 4) % 5;
+                if (k.rightArrowKey.wasPressedThisFrame) WheelChoice = (WheelChoice + 1) % 5;
+                if (k.digit1Key.wasPressedThisFrame) Choose(0);
+                else if (k.digit2Key.wasPressedThisFrame) Choose(1);
+                else if (k.digit3Key.wasPressedThisFrame) Choose(2);
+                else if (k.digit4Key.wasPressedThisFrame) Choose(3);
+                else if (k.digit5Key.wasPressedThisFrame) Choose(4);
+                else if (k.enterKey.wasPressedThisFrame ||
+                         (!k.leftShiftKey.isPressed && !k.rightShiftKey.isPressed)) Choose(WheelChoice);
+            }
+            else if (k.escapeKey.wasPressedThisFrame)
+            {
+                if (Playing) Pause();
+                else if (ScreenMode == ScreenState.Pause) Resume();
+                else if (ScreenMode == ScreenState.Settings) CloseSettings();
+            }
+        }
+        void LateUpdate() { if (Playing && Player) MoveCamera(false); }
+        void MoveCamera(bool snap)
+        {
+            Vector3 target = Player.transform.position;
+            target.y = Mathf.Max(0, target.y) * .48f;
+            follow = snap ? target : Vector3.SmoothDamp(follow, target, ref followVelocity, .14f);
+            view.transform.position = follow + cameraOffset;
+            view.transform.rotation = Quaternion.LookRotation(-cameraOffset, Vector3.up);
+        }
+        void OnDestroy()
+        {
+            if (I == this) { I = null; Time.timeScale = 1; AudioListener.pause = false; }
+        }
+    }
+
+    public static class ShifterAssets
+    {
+        public static GameObject Model(string name, Transform parent)
+        {
+            var prefab = Resources.Load<GameObject>("Shifter/Models/" + name);
+            if (!prefab) { Debug.LogError("Missing workshop model " + name); return null; }
+            var model = UnityEngine.Object.Instantiate(prefab, parent, false);
+            model.name = name;
+            return model;
+        }
+    }
+}

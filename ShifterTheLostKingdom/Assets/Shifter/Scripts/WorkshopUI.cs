@@ -1,0 +1,227 @@
+using UnityEngine;
+
+namespace ShifterGame
+{
+    public sealed class WorkshopUI : MonoBehaviour
+    {
+        readonly Color ink = new Color(.035f,.067f,.075f,.94f);
+        readonly Color washed = new Color(.10f,.16f,.17f,.96f);
+        readonly Color paper = new Color(.98f,.94f,.83f);
+        readonly Color muted = new Color(.77f,.81f,.76f);
+        readonly Color brass = new Color(.94f,.70f,.39f);
+        readonly string[] roles = {"岩石重装","光系法师","冰霜剑士","植物投手","暗影忍者"};
+        readonly string[] skills = {"磐石推进","引路之光","霜束","繁枝筑路","影行"};
+        readonly string[] actions = {"石锤横扫，蓄力震地","杖尖射击，蓄力光球","快速剑斩，蓄力霜刃","抛出藤网，蓄力扩大范围","去回两段飞镖，满蓄追镖"};
+        readonly string[] details = {"在金色导轨旁推动石块，铺平过渠的路。","召唤光球照亮刻印，换形后光球仍会跟随。","朝前方放出霜束，可冻结敌人或闸轮。","使维修锚点长出藤梯，按 F 进梯。","化为暗影，加速并穿越检修栅栏。"};
+        Texture2D cover, titleShade;
+        readonly Texture2D[] portraits = new Texture2D[5];
+        Font font, serif;
+        GUIStyle label;
+        float w,h;
+        ShifterSession S => ShifterSession.I;
+        void Awake()
+        {
+            cover = Resources.Load<Texture2D>("Shifter/WorkshopTitle");
+            for (int i=0;i<5;i++) portraits[i]=Resources.Load<Texture2D>("Shifter/Portraits/"+ShifterPlayer.Names[i]);
+            font = Resources.Load<Font>("Shifter/WorkshopSans");
+            titleShade = new Texture2D(128,1,TextureFormat.RGBA32,false);
+            titleShade.wrapMode=TextureWrapMode.Clamp;
+            for (int i=0;i<128;i++) titleShade.SetPixel(i,0,new Color(.015f,.034f,.040f,.70f*(1-Mathf.SmoothStep(0,1,i/127f))));
+            titleShade.Apply();
+            serif = Font.CreateDynamicFontFromOSFont(new[] {"Georgia","Baskerville","Times New Roman","Liberation Serif"}, 54);
+        }
+
+        void OnDestroy() { if(titleShade) Destroy(titleShade); if(serif) Destroy(serif); }
+
+        void OnGUI()
+        {
+            if (!S) return;
+            if (label==null) label = new GUIStyle(GUI.skin.label) {padding=new RectOffset(),margin=new RectOffset(),wordWrap=true};
+            var matrix=GUI.matrix;
+            float k = Mathf.Max(.25f, Mathf.Min(Screen.width/1080f,Screen.height/620f));
+            w=Screen.width/k; h=Screen.height/k;
+            GUI.matrix=Matrix4x4.Scale(new Vector3(k,k,1));
+            switch(S.ScreenMode)
+            {
+                case ScreenState.Title: Title(); break;
+                case ScreenState.Playing: Hud(); break;
+                case ScreenState.Wheel: Wheel(); break;
+                case ScreenState.Pause: Dialog("暂停","余烬修复所",false); break;
+                case ScreenState.Defeat: Dialog("印记熄灭","从最近检查点重试，五种形态的生命将恢复。",false); break;
+                case ScreenState.Complete: Dialog("已逃离余烬修复所","你已完成教学关卡。",true); break;
+                case ScreenState.Settings: SettingsPanel(); break;
+            }
+            GUI.matrix=matrix; GUI.color=Color.white;
+        }
+        void Fill(Rect r,Color c)
+        {
+            GUI.color=c; GUI.DrawTexture(r,Texture2D.whiteTexture); GUI.color=Color.white;
+        }
+        void Text(Rect r,string s,int size,Color color,TextAnchor align=TextAnchor.MiddleLeft,bool title=false)
+        {
+            label.font=title ? serif : font;
+            label.fontSize=size; label.alignment=align; label.fontStyle=FontStyle.Normal;
+            label.normal.textColor=color;
+            GUI.Label(r,s,label);
+        }
+        bool Button(Rect r,string s,bool hot=false,bool enabled=true)
+        {
+            bool hover=r.Contains(Event.current.mousePosition) && enabled;
+            Fill(r,enabled ? (hot||hover ? brass : washed) : new Color(.12f,.16f,.16f,.88f));
+            Fill(new Rect(r.x,r.y,r.width,1),enabled?brass:washed);
+            Text(new Rect(r.x+16,r.y,r.width-32,r.height),s,17,enabled?(hot||hover?ink:paper):new Color(.54f,.59f,.56f));
+            return enabled && GUI.Button(r,GUIContent.none,GUIStyle.none);
+        }
+        void Title()
+        {
+            if (cover) GUI.DrawTexture(new Rect(0,0,w,h),cover,ScaleMode.ScaleAndCrop);
+            GUI.DrawTexture(new Rect(0,0,w*.66f,h),titleShade);
+            float x=w*.072f, y=h*.20f;
+            Fill(new Rect(x,y,54,3),brass);
+            Text(new Rect(x,y+14,400,26),"余 烬 修 复 所",17,brass);
+            Text(new Rect(x-3,y+44,510,84),"Shifter:",73,paper,TextAnchor.MiddleLeft,true);
+            Text(new Rect(x,y+119,510,48),"The Lost Kingdom",39,paper,TextAnchor.MiddleLeft,true);
+            float by=y+190;
+            if(Button(new Rect(x,by,252,42),"进入教学",true)) S.StartTutorial(false);
+            if(Button(new Rect(x,by+49,252,38),"从检查点继续",false,S.CanContinue)) S.StartTutorial(true);
+            if(Button(new Rect(x,by+94,122,36),"设置")) S.Settings();
+            if(Button(new Rect(x+130,by+94,122,36),"退出")) Quit();
+        }
+        void Portrait(Rect r,int i)
+        {
+            Fill(r,washed);
+            if (portraits[i]) GUI.DrawTexture(r,portraits[i],ScaleMode.ScaleToFit,true);
+            else Text(r,ShifterPlayer.Names[i].Substring(0,1),Mathf.RoundToInt(r.height*.60f),ShifterPlayer.Colors[i],TextAnchor.MiddleCenter,true);
+        }
+        void Hud()
+        {
+            var p=S.Player;if(!p)return;
+            int f=p.Form; var c=ShifterPlayer.Colors[f];
+            Fill(new Rect(18,15,223,59),ink);
+            Portrait(new Rect(21,18,52,52),f);
+            Text(new Rect(82,17,82,26),ShifterPlayer.Names[f],21,paper,TextAnchor.MiddleLeft,true);
+            Text(new Rect(150,21,82,18),Mathf.CeilToInt(p.Health[f])+" / "+ShifterPlayer.MaxHealth[f],13,paper,TextAnchor.MiddleRight);
+            Fill(new Rect(82,48,149,8),washed);Fill(new Rect(82,48,149*Mathf.Clamp01(p.Health[f]/ShifterPlayer.MaxHealth[f]),8),c);
+            if(S.HasSigil)
+            {
+                int n=0;
+                for(int i=0;i<5;i++) if(i!=f)
+                {
+                    float x=18+n++*39;
+                    Portrait(new Rect(x,81,35,34),i);
+                    Fill(new Rect(x,113,35,3),washed);
+                    Fill(new Rect(x,113,35*Mathf.Clamp01(p.Health[i]/ShifterPlayer.MaxHealth[i]),3),ShifterPlayer.Colors[i]);
+                }
+            }
+            Fill(new Rect(w-327,15,308,69),ink);
+            Fill(new Rect(w-327,15,3,69),brass);
+            Text(new Rect(w-311,20,280,19),"余 烬 修 复 所",12,brass);
+            Text(new Rect(w-311,38,280,40),S.Level.Objective,15,paper);
+            string prompt=S.Level.Prompt;
+            if (!string.IsNullOrEmpty(prompt))
+            {
+                Fill(new Rect(w*.5f-270,h-83,540,37),ink);
+                Text(new Rect(w*.5f-258,h-81,516,33),prompt,15,paper,TextAnchor.MiddleCenter);
+            }
+            if (!string.IsNullOrEmpty(S.Message) && Time.unscaledTime<S.MessageUntil)
+                TextWithShadow(new Rect(w*.5f-265,16,530,45),S.Message,16);
+            if(S.HasSigil)
+            {
+                float sec=Mathf.Max(0,p.ReadyAt[f]-Time.time);
+                Fill(new Rect(18,h-104,156,49),ink);
+                Text(new Rect(29,h-102,135,25),"E  ·  "+skills[f],16,c);
+                string state=sec<=0?"已就绪":sec.ToString("0.0")+" 秒";
+                if(p.ShadowLeft>0) state+="  /  影行 "+p.ShadowLeft.ToString("0");
+                else if(p.LightLeft>0) state+="  /  照明 "+p.LightLeft.ToString("0");
+                Text(new Rect(29,h-79,141,19),state,12,muted);
+                if(p.Charging)
+                {
+                    var point=S.View.WorldToScreenPoint(p.transform.position+Vector3.up*2.7f);
+                    float gx=point.x*w/Screen.width,gy=h-point.y*h/Screen.height;
+                    Fill(new Rect(gx-37,gy,74,7),ink);Fill(new Rect(gx-35,gy+2,70*p.Charge01,3),brass);
+                }
+            }
+            Fill(new Rect(0,h-36,w,36),new Color(.025f,.05f,.058f,.93f));
+            string controls=S.HasSigil?"WASD 移动     空格 跳跃     左键 攻击 / 蓄力     右键 瞄准     Shift 换形 / 长按选牌     E 技能     F 交互     Esc 暂停"
+                :"WASD 移动      空格 跳跃      F 交互      Esc 暂停";
+            Text(new Rect(12,h-35,w-24,32),controls,14,muted,TextAnchor.MiddleCenter);
+        }
+        void TextWithShadow(Rect r,string s,int size)
+        {
+            r.x+=1;r.y+=2;Text(r,s,size,Color.black,TextAnchor.MiddleCenter);
+            r.x-=1;r.y-=2;Text(r,s,size,paper,TextAnchor.MiddleCenter);
+        }
+        void Wheel()
+        {
+            Fill(new Rect(0,0,w,h),new Color(.025f,.047f,.052f,.90f));
+            float top=h*.5f-185, left=w*.5f-490;
+            Text(new Rect(left,top-58,700,47),"选择形态",32,paper);
+            Text(new Rect(left,top-12,960,30),"移动鼠标或使用方向键选牌，松开 Shift 确认。也可按 1–5 直接选择。",15,muted);
+            for(int i=0;i<5;i++)
+            {
+                Rect r=new Rect(left+i*198,top+45,184,245);
+                var mouse = UnityEngine.InputSystem.Mouse.current;
+                if(mouse!=null && mouse.delta.ReadValue().sqrMagnitude>.04f && r.Contains(Event.current.mousePosition)) S.WheelChoice=i;
+                bool selected=S.WheelChoice==i;var c=ShifterPlayer.Colors[i];
+                Fill(r,selected?brass:washed);
+                var inner=new Rect(r.x+2,r.y+2,r.width-4,r.height-4);Fill(inner,ink);
+                Portrait(new Rect(r.x+3,r.y+3,r.width-6,146),i);
+                Fill(new Rect(r.x+3,r.y+149,r.width-6,3),c);
+                Text(new Rect(r.x+12,r.y+154,r.width-24,34),ShifterPlayer.Names[i],25,paper,TextAnchor.MiddleLeft,true);
+                Text(new Rect(r.x+12,r.y+189,r.width-24,23),roles[i]+"  ·  "+Mathf.CeilToInt(S.Player.Health[i])+" HP",14,muted);
+                float sec=Mathf.Max(0,S.Player.ReadyAt[i]-Time.time);
+                Text(new Rect(r.x+12,r.y+214,r.width-24,24),sec<=0?"E  已就绪":"E  "+sec.ToString("0.0")+" 秒",13,c);
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none)){S.Choose(i);return;}
+            }
+            int f=S.WheelChoice;
+            Text(new Rect(left,top+313,980,28),actions[f]+"    ·    E "+skills[f],18,brass);
+            Text(new Rect(left,top+348,980,45),details[f],17,paper);
+        }
+        void Dialog(string heading,string description,bool complete)
+        {
+            Fill(new Rect(0,0,w,h),new Color(.02f,.04f,.05f,.75f));
+            float x=(w-465)/2,y=(h-325)/2;
+            Fill(new Rect(x,y,465,325),ink); Fill(new Rect(x,y,465,3),brass);
+            Text(new Rect(x+30,y+19,408,35),complete?"Shifter: The Lost Kingdom":"EMBER WORKSHOP",18,brass,TextAnchor.MiddleLeft,true);
+            Text(new Rect(x+30,y+64,410,55),heading,33,paper);
+            Text(new Rect(x+30,y+124,410,39),description,16,muted);
+            if (S.ScreenMode==ScreenState.Pause)
+            {
+                if(Button(new Rect(x+30,y+180,190,43),"继续游戏",true)) S.Resume();
+                if(Button(new Rect(x+237,y+180,190,43),"设置")) S.Settings();
+                if(Button(new Rect(x+30,y+236,397,43),"返回标题")) S.ToTitle();
+            }
+            else
+            {
+                if(Button(new Rect(x+30,y+180,397,43),complete?"返回标题":"从检查点重试",true))
+                { if(complete) S.ToTitle(); else S.Retry(); }
+                if(Button(new Rect(x+30,y+236,397,43),complete?"重新体验教学":"返回标题"))
+                { if(complete) S.StartTutorial(false); else S.ToTitle(); }
+            }
+        }
+        void SettingsPanel()
+        {
+            Fill(new Rect(0,0,w,h),ink);
+            float x=(w-436)*.5f,y=(h-335)*.5f;
+            Text(new Rect(x,y,436,50),"声音设置",34,paper);
+            ShifterSession.Master=Slider("主音量",ShifterSession.Master,x,y+72);
+            ShifterSession.Music=Slider("音乐",ShifterSession.Music,x,y+124);
+            ShifterSession.Effects=Slider("音效",ShifterSession.Effects,x,y+176);
+            if(Button(new Rect(x,y+254,436,43),"保存并返回",true)) S.CloseSettings();
+        }
+        float Slider(string s,float v,float x,float y)
+        {
+            Text(new Rect(x,y,90,30),s,16,paper);
+            Text(new Rect(x+370,y,66,30),Mathf.RoundToInt(v*100)+"%",15,brass,TextAnchor.MiddleRight);
+            return GUI.HorizontalSlider(new Rect(x+99,y+9,260,25),v,0,1);
+        }
+        static void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying=false;
+#else
+            Application.Quit();
+#endif
+        }
+    }
+}
