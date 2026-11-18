@@ -29,7 +29,9 @@ namespace ShifterGame
             titleShade.wrapMode=TextureWrapMode.Clamp;
             for (int i=0;i<128;i++) titleShade.SetPixel(i,0,new Color(.015f,.034f,.040f,.70f*(1-Mathf.SmoothStep(0,1,i/127f))));
             titleShade.Apply();
+#if !UNITY_WEBGL || UNITY_EDITOR
             serif = Font.CreateDynamicFontFromOSFont(new[] {"Georgia","Baskerville","Times New Roman","Liberation Serif"}, 54);
+#endif
         }
 
         void OnDestroy() { if(titleShade) Destroy(titleShade); if(serif) Destroy(serif); }
@@ -60,7 +62,7 @@ namespace ShifterGame
         }
         void Text(Rect r,string s,int size,Color color,TextAnchor align=TextAnchor.MiddleLeft,bool title=false)
         {
-            label.font=title ? serif : font;
+            label.font=title && serif ? serif : font;
             label.fontSize=size; label.alignment=align; label.fontStyle=FontStyle.Normal;
             label.normal.textColor=color;
             GUI.Label(r,s,label);
@@ -85,8 +87,12 @@ namespace ShifterGame
             float by=y+190;
             if(Button(new Rect(x,by,252,42),"进入教学",true)) S.StartTutorial(false);
             if(Button(new Rect(x,by+49,252,38),"从检查点继续",false,S.CanContinue)) S.StartTutorial(true);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if(Button(new Rect(x,by+94,252,36),"设置")) S.Settings();
+#else
             if(Button(new Rect(x,by+94,122,36),"设置")) S.Settings();
             if(Button(new Rect(x+130,by+94,122,36),"退出")) Quit();
+#endif
         }
         void Portrait(Rect r,int i)
         {
