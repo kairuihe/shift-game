@@ -6,13 +6,14 @@ using UnityEngine;
 
 namespace Shifter.Art
 {
-    // The FBX files carry the editable rigs and full animation takes. One shared
-    // palette keeps the same material across the characters and workshop props.
+    // The FBX files carry the rigs and animation takes. Playable figures use their
+    // painted UV atlases, while equipment and workshop props share the ink palette.
     public sealed class ShifterModelImport : AssetPostprocessor
     {
         private const string Models = "Assets/Shifter/Resources/Shifter/Models/";
         private const string Portraits = "Assets/Shifter/Resources/Shifter/Portraits/";
         private const string Materials = "Assets/Shifter/Art/Materials/";
+        private const string HeroPaint = "Assets/Shifter/Art/HeroPaint/";
 
         private static readonly HashSet<string> Characters = new HashSet<string>
         {
@@ -22,7 +23,7 @@ namespace Shifter.Art
         private bool IsModel => assetPath.StartsWith(Models, StringComparison.Ordinal);
         private bool IsCharacter => IsModel && Characters.Contains(Path.GetFileNameWithoutExtension(assetPath));
 
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 5;
 
         private void OnPreprocessTexture()
         {
@@ -94,6 +95,7 @@ namespace Shifter.Art
         private void OnPostprocessModel(GameObject root)
         {
             if (!IsModel) return;
+            string figureMaterial = Path.GetFileNameWithoutExtension(assetPath) + "PortraitInk";
             foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
             {
                 if (IsCharacter && renderer is SkinnedMeshRenderer figure && figure.sharedMesh)
@@ -101,8 +103,18 @@ namespace Shifter.Art
                 var slots = renderer.sharedMaterials;
                 for (int i = 0; i < slots.Length; ++i)
                 {
-                    if (!slots[i] || !slots[i].name.StartsWith("SLK_", StringComparison.Ordinal)) continue;
-                    string path = Materials + slots[i].name + ".mat";
+                    if (!slots[i]) continue;
+                    string slot = slots[i].name;
+                    string path;
+                    if (IsCharacter && slot == figureMaterial)
+                    {
+                        path = HeroPaint + slot + ".mat";
+                        // Mobile quality defaults to two weights. Retain the painted body's
+                        // authored four bone influences on WebGL as well as native players.
+                        if (renderer is SkinnedMeshRenderer painted) painted.quality = SkinQuality.Bone4;
+                    }
+                    else if (slot.StartsWith("SLK_", StringComparison.Ordinal)) path = Materials + slot + ".mat";
+                    else continue;
                     context.DependsOnArtifact(path);
                     var palette = AssetDatabase.LoadAssetAtPath<Material>(path);
                     if (palette) slots[i] = palette;
