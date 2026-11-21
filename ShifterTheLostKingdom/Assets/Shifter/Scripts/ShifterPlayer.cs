@@ -47,6 +47,7 @@ namespace ShifterGame
         readonly System.Collections.Generic.HashSet<ShifterEnemy> dashHits = new System.Collections.Generic.HashSet<ShifterEnemy>();
         int combo, shiftFrame = -1;
         bool attackHeld, fullCue, chargeCue, shiftHeld, shadowOpen, grounded, aimAtEnemy;
+        float releasedAt = -1;
         ShifterSession Session => ShifterSession.I;
         Transform Stage => Session != null && Session.Level != null ? Session.Level.transform : transform.parent;
 
@@ -64,7 +65,7 @@ namespace ShifterGame
             {
                 models[i] = ShifterAssets.Model(Names[i], transform);
                 if (models[i] == null) continue;
-                poses[i] = new ShifterPose(models[i]);
+                poses[i] = new ShifterPose(models[i],true);
                 foreach(var bone in models[i].GetComponentsInChildren<Transform>(true))
                     if(bone.name=="EffectSocket") { effectSockets[i]=bone; break; }
                 models[i].SetActive(i == 0);
@@ -166,7 +167,7 @@ namespace ShifterGame
             CancelAttack();
             if (next == Form) return;
             if (models[Form] != null) models[Form].SetActive(false);
-            dashLeft = 0; Form = next; animationUntil = 0;
+            dashLeft = 0; Form = next; animationUntil = 0; releasedAt = -1;
             if (models[Form] != null) models[Form].SetActive(true);
             poses[Form]?.Play("Idle", true);
             ShifterCombat.Flash(Stage,transform.position + Vector3.up*.09f, .65f, Colors[next],.27f);
@@ -273,7 +274,8 @@ namespace ShifterGame
         {
             Vector3 dir = Aim;
             transform.rotation = Quaternion.LookRotation(dir);
-            Animate("Attack", charged ? .5f : .36f, true);
+            Animate(charged ? "Release" : "Attack", charged ? .55f : .36f, true);
+            if (charged) releasedAt = Time.time;
             if(Form==1 || Form==3 || Form==4) ShifterInk.InScene()?.Release(Form,WeaponEffectPoint,dir,charged);
             switch (Form)
             {
@@ -426,13 +428,33 @@ namespace ShifterGame
         }
         void UpdatePose()
         {
-            if (Time.time<animationUntil) return;
-            string clip = OnLadder ? "Climb" : Charging ? "Charge" : !Body.isGrounded ? (vertical>0?"Jump":"Fall") :
-                planar.sqrMagnitude>.18f ? "Run" : "Idle";
-            poses[Form]?.Play(clip);
+            var pose = poses[Form];
+            if (pose == null) return;
+            Vector3 actual = transform.InverseTransformDirection(Body.velocity);
+            Vector2 movement = new Vector2(actual.x,actual.z);
+            bool stepping = !OnLadder && Body.isGrounded && movement.sqrMagnitude > .05f;
+            if (Time.time < animationUntil)
+            {
+                if (releasedAt >= 0)
+                    pose.WeaponPose("Release", (Time.time-releasedAt) * 24f/14f, movement, stepping);
+                return;
+            }
+            if (OnLadder) { pose.Play("Climb"); return; }
+            if (!Body.isGrounded) { pose.Play(vertical>0?"Jump":"Fall"); return; }
+            if (Charging)
+            {
+                float held = Time.time-attackStart;
+                if (held < chargeDuration)
+                    pose.WeaponPose("Charge", (held-.25f)/Mathf.Max(.1f,chargeDuration-.25f), movement, stepping);
+                else
+                    pose.WeaponPose("ChargeHold", Mathf.Repeat((held-chargeDuration)*24f/30f,1f), movement, stepping);
+            }
+            else if (stepping) pose.Travel(movement);
+            else pose.Play("Idle");
         }
         void Animate(string clip,float duration,bool restart=false)
         {
+            releasedAt = -1;
             animationUntil = Time.time+duration; poses[Form]?.Play(clip,restart);
         }
         internal void Cue(string key) { if (Session != null) Session.Cue(key,transform.position); }

@@ -15,12 +15,12 @@ namespace ShifterGame
         static readonly Vector3 WheelAt = new Vector3(-5.65f,1.48f,1.99f);
         const float Deck = 2.65f;
 
-        public Vector3 Spawn => Crown ? CrownArrival : new Vector3(0,.10f,-12.5f);
-        public Vector3 CheckpointSpawn => Crown ? CrownCheckpoint : Set(TrainingOpen) ? TrainingSpawn : Set(FarBank) ? new Vector3(-1.5f,.10f,10.1f) :
+        public Vector3 Spawn => IsSequel ? SequelArrival : Crown ? CrownArrival : new Vector3(0,.10f,-12.5f);
+        public Vector3 CheckpointSpawn => IsSequel ? SequelCheckpoint : Crown ? CrownCheckpoint : Set(TrainingOpen) ? TrainingSpawn : Set(FarBank) ? new Vector3(-1.5f,.10f,10.1f) :
             Set(GuardDown) ? new Vector3(.1f,.10f,-.5f) :
             Set(Sigil) ? new Vector3(0,.10f,-6.35f) : Spawn;
         public int SaveFlags => flags;
-        public string Objective => Crown ? CrownObjective : Set(TrainingOpen) ? TrainingObjective : !Set(Sigil) ? "跳过断槽，在五相印记旁按 F" :
+        public string Objective => IsSequel ? SequelObjective : Crown ? CrownObjective : Set(TrainingOpen) ? TrainingObjective : !Set(Sigil) ? "跳过断槽，在五相印记旁按 F" :
             !Set(GuardDown) ? "击败失控的近卫" :
             !Set(Bridge) && !Set(Ladder) ? "用 Stone 推石，或用 Flora 搭梯过渠" :
             !Set(FarBank) ? "越过水渠，登上守望台" :
@@ -41,6 +41,7 @@ namespace ShifterGame
         {
             if (built) return;
             built = true;
+            if (IsSequel) { BuildSequel(); return; }
             if (Crown) { BuildCrown(); return; }
             Palette();
             BuildArchitecture();
@@ -65,6 +66,7 @@ namespace ShifterGame
         public void RestoreCheckpoint(int restored)
         {
             if (!built) Build();
+            if (IsSequel) { RestoreSequel(restored); return; }
             if (Crown) { RestoreCrown(restored); return; }
             restoring=true;
             flags=restored;
@@ -99,6 +101,7 @@ namespace ShifterGame
             var game=Session;
             if (!built || !game || !game.Playing || !game.Player) return;
             var p=game.Player; var pos=p.transform.position;
+            if (IsSequel) { UpdateSequel(p); return; }
             if (Crown) { UpdateCrown(p); return; }
             if(pos.y < -1.55f || Mathf.Abs(pos.x)>12 || pos.z>110.8f || pos.z < -18.7f)
             {
@@ -156,6 +159,7 @@ namespace ShifterGame
             (p.y<1.25f ? Mathf.Abs(p.z-RootAt.z)<1.25f : Mathf.Abs(p.z-(RootAt.z+.6f))<1.30f) && p.y<Deck+.7f;
         public void Interact(ShifterPlayer p)
         {
+            if (IsSequel) { InteractSequel(p); return; }
             if (Crown) { InteractCrown(p); return; }
             var pos=p.transform.position;
             if (p.ShadowLeft>0 || climbing) return;
@@ -211,6 +215,7 @@ namespace ShifterGame
 
         public bool UseSkill(int form,Vector3 feet,Vector3 aim)
         {
+            if (IsSequel) return UseSequelSkill(form,feet,aim);
             if (Crown) return UseCrownSkill(form,feet,aim);
             if (!Set(Sigil)) return false;
             if (Set(TrainingOpen) && feet.z>20.35f) return TrainingSkill(form,feet,aim);
@@ -240,12 +245,14 @@ namespace ShifterGame
         }
         public void SetShadowPass(bool active,Collider body)
         {
+            if (IsSequel) return;
             if (Crown) { if (crownGrille && body) Physics.IgnoreCollision(crownGrille,body,active); return; }
             if(barrier && body) Physics.IgnoreCollision(barrier,body,active);
             if(phaseFence && body) Physics.IgnoreCollision(phaseFence,body,active);
         }
         public bool InShadowBarrier(Vector3 feet)
         {
+            if (IsSequel) return false;
             if (Crown) return InsideGrille(crownGrille,feet);
             return InsideGrille(barrier,feet) || InsideGrille(phaseFence,feet);
         }

@@ -11,5 +11,11 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Shifter/Scenes/CrownAqueduct.unity
     guid: 4dd2393c4e3340459c00a201d68fd911
+  - enabled: 1
+    path: Assets/Shifter/Scenes/MistHarbor.unity
+    guid: b83ba23e94cc4f92a120dcdb086f2712
+  - enabled: 1
+    path: Assets/Shifter/Scenes/BlackCrownObservatory.unity
+    guid: 1988d95cef114867896f3e904c3a7fd3
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

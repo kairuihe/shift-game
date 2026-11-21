@@ -4,13 +4,14 @@ using UnityEngine;
 namespace ShifterGame
 {
     [RequireComponent(typeof(CharacterController))]
-    public sealed class ShifterEnemy : MonoBehaviour
+    public sealed partial class ShifterEnemy : MonoBehaviour
     {
         static readonly List<ShifterEnemy> active = new List<ShifterEnemy>();
         public static IReadOnlyList<ShifterEnemy> Active => active;
         public bool Alive { get; private set; } = true;
         public bool Alerted { get; private set; }
         public bool Archer { get; private set; }
+        public EnemyRole Role { get; private set; }
         public float Health { get; private set; }
         public float Maximum { get; private set; }
         public CharacterController Body { get; private set; }
@@ -30,26 +31,16 @@ namespace ShifterGame
         ShifterSession Session => ShifterSession.I;
 
         public static ShifterEnemy Spawn(Vector3 feet,bool archer,Transform parent)
+            => Spawn(feet,archer ? EnemyRole.Archer : EnemyRole.Guard,parent);
+
+        public static ShifterEnemy Spawn(Vector3 feet,EnemyRole role,Transform parent)
         {
-            var go=new GameObject(archer?"Watchtower archer":"Repairworks guard");
+            var go=new GameObject(RoleName(role));
             go.transform.SetParent(parent,true);go.transform.position=feet;
-            var enemy=go.AddComponent<ShifterEnemy>();enemy.Setup(archer);return enemy;
+            var enemy=go.AddComponent<ShifterEnemy>();enemy.Setup(role);return enemy;
         }
         public static ShifterEnemy SpawnWarden(Vector3 feet, Transform parent)
-        {
-            var enemy = Spawn(feet,false,parent);
-            enemy.name = "Keeper of the Floodgate";
-            enemy.Maximum = enemy.Health = 245;
-            enemy.guardDamage = 19;
-            enemy.guardSpeed = 2.3f;
-            enemy.guardReach = 2.35f;
-            var armor = enemy.transform.Find("Guard");
-            if (armor) armor.localScale *= 1.23f;
-            enemy.Body.height = 1.95f;
-            enemy.Body.center = Vector3.up * .975f;
-            enemy.Body.radius = .44f;
-            return enemy;
-        }
+            => Spawn(feet,EnemyRole.Warden,parent);
 
         void Awake()
         {
@@ -59,13 +50,15 @@ namespace ShifterGame
         }
         void OnEnable() { if (!active.Contains(this)) active.Add(this); }
         void OnDisable() { active.Remove(this); }
-        void Start() { if (!initialized) Setup(false); }
-        void Setup(bool archer)
+        void Start() { if (!initialized) Setup(EnemyRole.Guard); }
+        void Setup(EnemyRole role)
         {
-            initialized=true;Archer=archer;home=transform.position;
-            Maximum=archer?archerHealth:guardHealth;Health=Maximum;
-            var model=ShifterAssets.Model(archer?"Archer":"Guard",transform);
+            initialized=true;Role=role;Archer=role==EnemyRole.Archer;home=transform.position;
+            Maximum=Archer?archerHealth:guardHealth;
+            var model=ShifterAssets.Model(Archer || role==EnemyRole.Sapper ? "Archer":"Guard",transform);
             if (model!=null) pose=new ShifterPose(model);
+            ConfigureTactics(model);
+            Health=Maximum;
             transform.rotation=Quaternion.Euler(0,180,0);
             warning=ShifterCombat.NewLine("Attack intent",transform,.075f,intentColor);warning.enabled=false;
             healthBack=ShifterCombat.NewLine("Vitality bed",transform,.092f,new Color(.10f,.11f,.13f));
@@ -85,7 +78,7 @@ namespace ShifterGame
             Vector3 toward=player.transform.position-transform.position;
             Vector3 flat=Vector3.ProjectOnPlane(toward,Vector3.up);
             float distance=flat.magnitude;
-            bool sees=distance <= (Archer?11.5f:8.5f) && Mathf.Abs(toward.y)<5 && LineOfSight(player.transform.position+Vector3.up*.94f);
+            bool sees=distance <= (IsRanged?11.5f:8.5f) && Mathf.Abs(toward.y)<5 && LineOfSight(player.transform.position+Vector3.up*.94f);
             if(sees) rememberUntil=Time.time+2;
             Alerted=sees || (Time.time<rememberUntil && distance<13);
             bool immobilized=Time.time<frozenUntil || Time.time<stunUntil;
@@ -94,7 +87,12 @@ namespace ShifterGame
             if(immobilized)
             {
                 CancelWindup();
+                lungeRemaining=0;
                 pose?.Play("Hurt");
+            }
+            else if(lungeRemaining>0)
+            {
+                motion=Lunge(dt);
             }
             else if(windup>0)
             {
@@ -106,13 +104,13 @@ namespace ShifterGame
             {
                 Vector3 facing=flat.sqrMagnitude<.005f?transform.forward:flat.normalized;
                 transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(facing),300*dt);
-                if(Time.time>=recoverUntil && sees && (Archer || (distance<=guardReach && Mathf.Abs(toward.y)<1.5f)))
+                if(Time.time>=recoverUntil && sees && (IsRanged || (distance<=guardReach && Mathf.Abs(toward.y)<1.5f)) && CanCoordinateAttack())
                     BeginAttack(facing);
-                else if(!Archer && distance>1.45f && Time.time>recoverUntil-.4f && Time.time>=rootUntil)
+                else if(!IsRanged && distance>1.45f && Time.time>recoverUntil-.4f && Time.time>=rootUntil)
                 {
                     if(SafeFloor(facing)) motion=facing*guardSpeed*moveScale;
                 }
-                else if(Archer && distance<2.8f && Time.time>=rootUntil)
+                else if(IsRanged && distance<(Role==EnemyRole.Sapper?4.5f:2.8f) && Time.time>=rootUntil)
                 {
                     Vector3 step=-facing;
                     if((transform.position+step*.7f-home).sqrMagnitude<2.5f && SafeFloor(step)) motion=step*.95f*moveScale;
@@ -146,18 +144,28 @@ namespace ShifterGame
         {
             attackDir=Archer?(player.transform.position+Vector3.up*.9f-Chest).normalized:facing;
             windup=Archer?bowWindup:attackWindup;
+            beganWindup=Time.time;
+            if(Role==EnemyRole.Sapper)
+            {
+                mortarTarget=player.transform.position+Vector3.ClampMagnitude(Vector3.ProjectOnPlane(player.Velocity,Vector3.up)*.24f,.9f);
+                if(ShifterCombat.Ground(mortarTarget+Vector3.up*1.8f,4f,out Vector3 floor)) mortarTarget=floor;
+            }
             warning.enabled=true;
             pose?.Play("Charge",true);
             Session.Cue("warn",transform.position);DrawIntent();
         }
         void DrawIntent()
         {
-            if(Archer)
+            if(Role==EnemyRole.Sapper)
+                ShifterCombat.Circle(warning,mortarTarget+Vector3.up*.07f,JarRadius);
+            else if(Role==EnemyRole.Lancer)
+                DrawLanceLane();
+            else if(Archer)
             {
                 float distance=ShifterCombat.StaticReach(Chest,attackDir,Mathf.Min(11.8f,Vector3.Distance(Chest,player.transform.position+Vector3.up*.9f)+1));
                 warning.positionCount=2;warning.SetPosition(0,Chest);warning.SetPosition(1,Chest+attackDir*distance);
             }
-            else ShifterCombat.Fan(warning,transform.position+Vector3.up*.085f,attackDir,guardReach,88);
+            else ShifterCombat.Fan(warning,transform.position+Vector3.up*.085f,attackDir,guardReach,SwingAngle);
             warning.widthMultiplier=.045f+.055f*Mathf.Abs(Mathf.Sin(windup*10));
         }
         void ResolveAttack()
@@ -165,6 +173,7 @@ namespace ShifterGame
             warning.enabled=false;
             pose?.Play("Attack",true);damageFeedback=Time.time+.4f;
             recoverUntil=Time.time+(Archer?2.5f:1.25f);
+            if(ReleaseTacticalAttack()) return;
             if(Archer)
             {
                 ShifterCombat.Arrow(transform.parent,this,player,Chest+attackDir*.42f,attackDir);
@@ -177,7 +186,7 @@ namespace ShifterGame
                 ShifterInk.InScene()?.Slash(false,transform.position,attackDir,guardReach,false,true);
                 Session.Cue("swing",Chest);
                 if(flat.magnitude<=guardReach+.22f && Mathf.Abs(toward.y)<1.45f &&
-                    (flat.sqrMagnitude<.2f || Vector3.Angle(attackDir,flat)<49) && LineOfSight(player.transform.position+Vector3.up*.88f))
+                    (flat.sqrMagnitude<.2f || Vector3.Angle(attackDir,flat)<SwingAngle*.5f+5f) && LineOfSight(player.transform.position+Vector3.up*.88f))
                     player.TakeDamage(guardDamage,attackDir);
             }
         }
@@ -186,6 +195,7 @@ namespace ShifterGame
             int attackingForm=-1,Vector3 incoming=default,Vector3? contact=null,bool skill=false,bool heavy=false)
         {
             if(!Alive || damage<=0) return;
+            damage=GuardDamage(damage,attackingForm,incoming,heavy,skill);
             Health=Mathf.Max(0,Health-damage);
             if(attackingForm>=0)
             {

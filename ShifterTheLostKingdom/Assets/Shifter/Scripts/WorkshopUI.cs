@@ -46,12 +46,15 @@ namespace ShifterGame
             switch(S.ScreenMode)
             {
                 case ScreenState.Title: Title(); break;
+                case ScreenState.Chapters: ChapterMenu(); break;
                 case ScreenState.Playing: Hud(); break;
                 case ScreenState.Wheel: Wheel(); break;
-                case ScreenState.Pause: Dialog("暂停",S.IsCampaign?"第一章 · 断流王城":"余烬修复所",false); break;
+                case ScreenState.Pause: Dialog("暂停",ShifterSession.ChapterNames[S.Chapter],false); break;
                 case ScreenState.Defeat: Dialog("印记熄灭","从最近检查点重试，五种形态的生命将恢复。",false); break;
                 case ScreenState.Complete:
-                    if(S.IsCampaign) Dialog("王城复流","水重新流过王都的引水渠，城下的蓄水池终于迎来第一股清流。",true);
+                    if(S.Chapter==1) Dialog("王城复流","渠水再次入城。水面漂来一枚铸有港钟纹章的黑色船钉。",true);
+                    else if(S.Chapter==2) Dialog("雾港钟鸣","雾中航道重开。钟轴里藏着一张通往王家天文台的旧星图。",true);
+                    else if(S.Chapter==3) Dialog("群星归位","星盘重合的刹那，黑冠的影子散去。远处，王城和雾港的灯依次亮起。",true);
                     else Dialog("五相试炼完成","烬炉工坊的试炼已经结束。王城的引水渠正等着你。",true);
                     break;
                 case ScreenState.Settings: SettingsPanel(); break;
@@ -83,20 +86,36 @@ namespace ShifterGame
             GUI.DrawTexture(new Rect(0,0,w*.66f,h),titleShade);
             float x=w*.072f, y=h*.13f;
             Fill(new Rect(x,y,54,3),brass);
-            Text(new Rect(x,y+14,400,26),"第 一 章    /    断 流 王 城",17,brass);
+            Text(new Rect(x,y+14,400,26),"失 落 王 国    /    三 章 战 役",17,brass);
             Text(new Rect(x-3,y+44,510,84),"Shifter:",73,paper,TextAnchor.MiddleLeft,true);
             Text(new Rect(x,y+119,510,48),"The Lost Kingdom",39,paper,TextAnchor.MiddleLeft,true);
             float by=y+190;
-            if(Button(new Rect(x,by,270,44),S.CanContinueCampaign?"继续第一章 · 断流王城":"进入第一章 · 断流王城",true)) S.StartCampaign(S.CanContinueCampaign);
+            if(Button(new Rect(x,by,270,44),(S.CanContinueCampaign?"继续 · ":"进入 · ")+ShifterSession.ChapterNames[S.ContinueChapter],true)) S.StartChapter(S.ContinueChapter,S.CanContinueCampaign);
             if(Button(new Rect(x,by+52,270,38),"进入教学 · 余烬修复所")) S.StartTutorial(false);
             if(S.CanContinue && Button(new Rect(x,by+97,270,36),"继续教学检查点")) S.StartTutorial(true);
-            float settingsY = by+(S.CanContinue?141:97);
+            float chapterY = by+(S.CanContinue?141:97);
+            if(Button(new Rect(x,chapterY,270,36),"章节选择")) S.ShowChapters();
+            float settingsY = chapterY+43;
 #if UNITY_WEBGL && !UNITY_EDITOR
             if(Button(new Rect(x,settingsY,270,36),"设置")) S.Settings();
 #else
             if(Button(new Rect(x,settingsY,131,36),"设置")) S.Settings();
             if(Button(new Rect(x+139,settingsY,131,36),"退出")) Quit();
 #endif
+        }
+        void ChapterMenu()
+        {
+            Fill(new Rect(0,0,w,h),ink);
+            float x=(w-480)*.5f,y=(h-350)*.5f;
+            Text(new Rect(x,y,480,50),"章节选择",34,paper);
+            for (int i=1;i<=3;i++)
+            {
+                string name="第 "+i+" 章    "+ShifterSession.ChapterNames[i];
+                if(i>S.UnlockedChapter) name+="    ·    未解锁";
+                if(Button(new Rect(x,y+62+i*53-53,480,44),name,i==S.ContinueChapter,i<=S.UnlockedChapter))
+                    S.StartChapter(i,true);
+            }
+            if(Button(new Rect(x,y+241,480,42),"返回标题")) S.CloseChapters();
         }
         void Portrait(Rect r,int i)
         {
@@ -153,6 +172,7 @@ namespace ShifterGame
                     Fill(new Rect(gx-37,gy,74,7),ink);Fill(new Rect(gx-35,gy+2,70*p.Charge01,3),brass);
                 }
             }
+            if(S.IsCampaign) return;
             Fill(new Rect(0,h-36,w,36),new Color(.025f,.05f,.058f,.93f));
             string controls=S.HasSigil?"WASD 移动     空格 跳跃     左键 攻击 / 蓄力     右键 瞄准     Shift 换形 / 长按选牌     E 技能     F 交互     Esc 暂停"
                 :"WASD 移动      空格 跳跃      F 交互      Esc 暂停";
@@ -166,14 +186,14 @@ namespace ShifterGame
                 float left=w-365;
                 Fill(new Rect(left,15,347,93),ink);
                 Fill(new Rect(left,15,4,93),brass);
-                Text(new Rect(left+15,20,318,24),"断流王城   /   "+level.CampaignArea,15,brass);
+                Text(new Rect(left+15,20,318,24),ShifterSession.ChapterNames[S.Chapter]+"   /   "+level.StoryArea,15,brass);
                 Text(new Rect(left+15,45,318,55),level.Objective,16,paper);
-                var boss=level.CrownWarden;
+                var boss=level.StoryBoss;
                 if(boss && boss.Alive)
                 {
                     float hp=Mathf.Clamp01(boss.Health/boss.Maximum);
                     Fill(new Rect(left,113,347,51),ink);
-                    Text(new Rect(left+15,115,183,25),hp>.55f?"守闸人":"守闸人 · 紧急泄压",16,paper);
+                    Text(new Rect(left+15,115,183,25),level.StoryBossName,16,paper);
                     Text(new Rect(left+196,115,135,25),Mathf.CeilToInt(boss.Health)+" / "+Mathf.CeilToInt(boss.Maximum),14,muted,TextAnchor.MiddleRight);
                     Fill(new Rect(left+15,144,317,8),washed);
                     Fill(new Rect(left+15,144,317*hp,8),new Color(.89f,.38f,.21f));
@@ -237,21 +257,22 @@ namespace ShifterGame
             Fill(new Rect(0,0,w,h),new Color(.02f,.04f,.05f,.75f));
             float x=(w-465)/2,y=(h-325)/2;
             Fill(new Rect(x,y,465,325),ink); Fill(new Rect(x,y,465,3),brass);
-            Text(new Rect(x+30,y+19,408,35),S.IsCampaign?"THE CROWN AQUEDUCT":"EMBER WORKSHOP",18,brass,TextAnchor.MiddleLeft,true);
+            Text(new Rect(x+30,y+19,408,35),S.IsCampaign?"SHIFTER  /  CHAPTER "+S.Chapter:"EMBER WORKSHOP",18,brass,TextAnchor.MiddleLeft,true);
             Text(new Rect(x+30,y+64,410,55),heading,33,paper);
             Text(new Rect(x+30,y+124,410,39),description,16,muted);
             if (S.ScreenMode==ScreenState.Pause)
             {
                 if(Button(new Rect(x+30,y+180,190,43),"继续游戏",true)) S.Resume();
                 if(Button(new Rect(x+237,y+180,190,43),"设置")) S.Settings();
+                Text(new Rect(x+30,y+283,407,33),"WASD 移动   Shift 换形   左键攻击   E 技能   F 交互",13,muted);
                 if(Button(new Rect(x+30,y+236,397,43),"返回标题")) S.ToTitle();
             }
             else if(complete)
             {
-                if(Button(new Rect(x+30,y+180,397,43),S.IsCampaign?"返回标题":"前往第一章 · 断流王城",true))
-                { if(S.IsCampaign) S.ToTitle(); else S.StartCampaign(true); }
+                if(Button(new Rect(x+30,y+180,397,43),S.Chapter==3?"返回标题":"前往 · "+ShifterSession.ChapterNames[Mathf.Min(3,S.Chapter+1)],true))
+                { S.AdvanceChapter(); }
                 if(Button(new Rect(x+30,y+236,397,43),S.IsCampaign?"再次挑战本章":"返回标题"))
-                { if(S.IsCampaign) S.StartCampaign(false); else S.ToTitle(); }
+                { if(S.IsCampaign) S.StartChapter(S.Chapter,false); else S.ToTitle(); }
             }
             else
             {

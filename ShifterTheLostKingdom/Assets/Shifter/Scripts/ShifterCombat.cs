@@ -358,10 +358,25 @@ namespace ShifterGame
         readonly Animation animation;
         readonly Dictionary<string,string> clips=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         string last;
-        internal ShifterPose(GameObject model)
+        const string Gait = "@ground";
+        static readonly string[] Steps = { "Walk", "Run", "Backstep", "SideL", "SideR" };
+        // Distance between successive contacts of the same foot, measured in rig leg lengths.
+        static readonly float[] Strides = { 1.58f, 3.15f, 2.32f, 1.93f, 1.93f };
+        readonly float[] stepRates = new float[5];
+        Transform spine;
+        float legLength, phase;
+        string upper;
+        internal ShifterPose(GameObject model,bool playerControlled=false)
         {
             animation=model.GetComponentInChildren<Animation>(true);
             if(animation==null) return;
+            if(playerControlled)
+            {
+                // Weapon sockets and contact poses must update even at the edge of a camera view.
+                animation.cullingType=AnimationCullingType.AlwaysAnimate;
+                animation.playAutomatically=false;
+                animation.Stop();
+            }
             foreach(AnimationState state in animation)
             {
                 string name=state.name;int split=Mathf.Max(name.LastIndexOf('|'),name.LastIndexOf('@'));
@@ -372,10 +387,101 @@ namespace ShifterGame
         internal void Play(string action,bool restart=false)
         {
             if(animation==null || !clips.TryGetValue(action,out string clip)) return;
+            FadeUpper();
             if(!restart && last==clip && animation.IsPlaying(clip)) return;
             last=clip;
             if(restart) animation[clip].normalizedTime=0;
             animation.CrossFade(clip,.07f);
+        }
+        void PrepareSteps()
+        {
+            if (legLength > 0) return;
+            Transform hip=null, knee=null, ankle=null;
+            foreach (var bone in animation.GetComponentsInChildren<Transform>(true))
+            {
+                if (bone.name == "Spine") spine=bone;
+                else if (bone.name == "ThighL") hip=bone;
+                else if (bone.name == "ShinL") knee=bone;
+                else if (bone.name == "FootL") ankle=bone;
+            }
+            legLength=hip && knee && ankle ? Vector3.Distance(hip.position,knee.position)+
+                Vector3.Distance(knee.position,ankle.position) : .78f;
+        }
+        void FadeUpper()
+        {
+            if (upper==null) return;
+            animation.Blend(upper,0,.09f);
+            upper=null;
+        }
+        internal void Travel(Vector2 velocity)
+        {
+            if (animation==null) return;
+            FadeUpper();
+            Step(velocity);
+        }
+        void Step(Vector2 v)
+        {
+            PrepareSteps();
+            float run = Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.6f,3.3f,v.magnitude));
+            float forward = Mathf.Max(v.y,0);
+            stepRates[0]=forward*(1-run);
+            stepRates[1]=forward*run;
+            stepRates[2]=Mathf.Max(-v.y,0);
+            stepRates[3]=Mathf.Max(-v.x,0);
+            stepRates[4]=Mathf.Max(v.x,0);
+            float total = 0;
+            int largest = 0;
+            for (int i=0;i<Steps.Length;i++)
+            {
+                stepRates[i]/=Strides[i]*legLength;
+                total+=stepRates[i];
+                if(stepRates[i]>stepRates[largest]) largest=i;
+            }
+            if (total<.001f || !clips.TryGetValue(Steps[largest],out var dominant)) return;
+            if(last!=Gait) animation.CrossFade(dominant,.11f);
+            last=Gait;
+            phase=Mathf.Repeat(phase+total*Time.deltaTime,1f);
+            for (int i=0;i<Steps.Length;i++)
+            {
+                var name=clips[Steps[i]];
+                float weight=stepRates[i]/total;
+                if(weight<.001f && !animation.IsPlaying(name)) continue;
+                animation.Blend(name,weight,.075f);
+                // Advance in distance, including collision response, stair steps and backwards motion.
+                var state=animation[name];
+                state.speed=0;
+                state.normalizedTime=phase;
+            }
+        }
+        internal void WeaponPose(string action,float position,Vector2 velocity,bool stepping)
+        {
+            if(animation==null || !clips.TryGetValue(action,out var name)) return;
+            if(stepping)
+            {
+                Step(velocity);
+                var alias = name+" · upper";
+                if(animation[alias]==null && spine)
+                {
+                    animation.AddClip(animation.GetClip(name),alias);
+                    animation[alias].layer=1;
+                    animation[alias].AddMixingTransform(spine,true);
+                }
+                if(animation[alias]!=null)
+                {
+                    if(upper!=alias)
+                    {
+                        FadeUpper();
+                        animation.CrossFade(alias,.09f);
+                        upper=alias;
+                    }
+                    animation[alias].speed=0;
+                    animation[alias].normalizedTime=Mathf.Clamp01(position);
+                    return;
+                }
+            }
+            Play(action);
+            animation[name].speed=0;
+            animation[name].normalizedTime=Mathf.Clamp01(position);
         }
     }
 }

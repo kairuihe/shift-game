@@ -22,7 +22,7 @@ namespace Shifter.Art
         private bool IsModel => assetPath.StartsWith(Models, StringComparison.Ordinal);
         private bool IsCharacter => IsModel && Characters.Contains(Path.GetFileNameWithoutExtension(assetPath));
 
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
 
         private void OnPreprocessTexture()
         {
@@ -58,7 +58,9 @@ namespace Shifter.Art
                 var name = clip.takeName;
                 int divider = name.LastIndexOf('|');
                 clip.name = name.Substring(divider + 1);
-                bool loop = clip.name == "Idle" || clip.name == "Run" || clip.name == "Climb";
+                bool loop = clip.name == "Idle" || clip.name == "Run" || clip.name == "Climb" ||
+                            clip.name == "Walk" || clip.name == "Backstep" || clip.name == "SideL" ||
+                            clip.name == "SideR" || clip.name == "ChargeHold";
                 clip.loopTime = loop;
                 clip.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
             }

@@ -5,18 +5,19 @@ using UnityEngine.InputSystem;
 
 namespace ShifterGame
 {
-    public enum ScreenState { Title, Playing, Wheel, Pause, Settings, Defeat, Complete }
+    public enum ScreenState { Title, Playing, Wheel, Pause, Settings, Defeat, Complete, Chapters }
 
     [Serializable]
     public class WorkshopSave
     {
-        public int version = 2;
+        public int version = 3;
+        public int mechanisms;
         public int flags;
         public int form;
         public float[] health;
         public float[] cooldown;
         public bool completed;
-        public bool Valid => ((version == 1 && flags < 64) || (version == 2 && flags < 8192))
+        public bool Valid => ((version == 1 && flags < 64) || ((version == 2 || version == 3) && flags < 8192))
             && form >= 0 && form < 5 && flags >= 0
             && health != null && health.Length == 5 && cooldown != null && cooldown.Length == 5;
     }
@@ -36,7 +37,15 @@ namespace ShifterGame
         public static float Master = 0.82f, Effects = 0.85f, Music = 0.38f;
         public const string TutorialScene = "EmberWorkshop";
         public const string CampaignScene = "CrownAqueduct";
-        public bool IsCampaign => gameObject.scene.name == CampaignScene;
+        public static readonly string[] ChapterScenes = { TutorialScene, CampaignScene, "MistHarbor", "BlackCrownObservatory" };
+        public static readonly string[] ChapterNames = { "余烬修复所", "断流王城", "雾港钟楼", "黑冠天文台" };
+        static readonly string[] SaveKeys = { SaveKey, CampaignKey, "shifter.mist-harbor.v1", "shifter.black-crown.v1" };
+        public int Chapter => Mathf.Max(0, Array.IndexOf(ChapterScenes, gameObject.scene.name));
+        public bool IsCampaign => Chapter != 0;
+        public int UnlockedChapter { get; private set; } = 1;
+        public int ContinueChapter { get; private set; } = 1;
+        public void ShowChapters() => SetScreen(ScreenState.Chapters);
+        public void CloseChapters() => SetScreen(ScreenState.Title);
         public bool CanContinue { get; private set; }
         public bool CanContinueCampaign { get; private set; }
         public ScreenState SettingsReturn { get; private set; }
@@ -47,7 +56,7 @@ namespace ShifterGame
         static Arrival next;
         WorkshopAudio sound;
         Camera view;
-        float supportedHeight;
+        float supportedHeight, cameraGroundHeight, landmarkFraming, standardViewSize;
         // Pitch down from the horizontal while keeping north at the top of the screen.
         public static readonly Vector3 CameraOffset = Quaternion.Euler(29f, 0f, 0f) * (Vector3.back * 21.13f);
         public Camera View => view;
@@ -68,6 +77,7 @@ namespace ShifterGame
 #endif
             Level = GetComponentInChildren<ShifterLevel>(true);
             view = GetComponentInChildren<Camera>(true);
+            standardViewSize = view.orthographicSize;
             sound = gameObject.AddComponent<WorkshopAudio>();
             gameObject.AddComponent<WorkshopUI>();
         }
@@ -82,14 +92,19 @@ namespace ShifterGame
                     arrival = Arrival.New;
                 else
                 {
-                    CanContinue = ReadSave(false) != null;
-                    var chapter = ReadSave(true);
+                    CanContinue = ReadSave(0) != null;
+                    UnlockedChapter = Mathf.Clamp(PlayerPrefs.GetInt("shifter.story.unlocked",1),1,3);
+                    for (int i=1;i<3;i++)
+                        if (ReadSave(i)?.completed == true) UnlockedChapter = Mathf.Max(UnlockedChapter,i+1);
+                    ContinueChapter = Mathf.Clamp(PlayerPrefs.GetInt("shifter.story.current",UnlockedChapter),1,UnlockedChapter);
+                    if (ReadSave(ContinueChapter)?.completed == true && ContinueChapter<UnlockedChapter) ContinueChapter++;
+                    var chapter = ReadSave(ContinueChapter);
                     CanContinueCampaign = chapter != null && !chapter.completed;
                     SetScreen(ScreenState.Title);
                     return;
                 }
             }
-            var saved = arrival == Arrival.New ? null : ReadSave(IsCampaign);
+            var saved = arrival == Arrival.New ? null : ReadSave(Chapter);
             if (IsCampaign && saved != null && saved.completed && arrival == Arrival.Continue)
             {
                 arrival = Arrival.New;
@@ -99,7 +114,11 @@ namespace ShifterGame
             Level.Build();
             Player = Instantiate(PlayerPrefab,transform);
             Player.name = "Apprentice";
-            Level.RestoreCheckpoint(saved?.flags ?? 0);
+            int restored = saved?.flags ?? 0;
+            if (Chapter==1 && saved!=null && saved.version<3 && (restored&7)==7) restored |= 256;
+            Level.RestoreCheckpoint(restored);
+            if (Chapter==1) Level.RestoreCrownDials(saved?.mechanisms ?? 0);
+            else if (Chapter>1) Level.RestoreSequelMechanisms(saved?.mechanisms ?? 0);
             Player.Warp(saved == null || saved.flags == 0 ? Level.Spawn : Level.CheckpointSpawn);
             if (saved != null)
             {
@@ -117,7 +136,18 @@ namespace ShifterGame
         }
 
         public void StartTutorial(bool resume) => Reload(TutorialScene, resume ? Arrival.Continue : Arrival.New);
-        public void StartCampaign(bool resume) => Reload(CampaignScene, resume ? Arrival.Continue : Arrival.New);
+        public void StartCampaign(bool resume) => StartChapter(1,resume);
+        public void StartChapter(int number,bool resume)
+        {
+            if (number<1 || number>=ChapterScenes.Length) return;
+            PlayerPrefs.SetInt("shifter.story.current",number);
+            Reload(ChapterScenes[number],resume ? Arrival.Continue : Arrival.New);
+        }
+        public void AdvanceChapter()
+        {
+            if (Chapter<3) StartChapter(Chapter+1,true);
+            else ToTitle();
+        }
         public void Retry() => Reload(gameObject.scene.name, Arrival.Retry);
         public void ToTitle() => Reload(TutorialScene, Arrival.Title);
         void Reload(string scene, Arrival destination)
@@ -159,32 +189,39 @@ namespace ShifterGame
         public void Finish()
         {
             if (!Playing) return;
+            if (IsCampaign)
+            {
+                int unlocked=Mathf.Max(PlayerPrefs.GetInt("shifter.story.unlocked",1),Mathf.Min(3,Chapter+1));
+                PlayerPrefs.SetInt("shifter.story.unlocked",unlocked);
+                PlayerPrefs.SetInt("shifter.story.current",Mathf.Min(3,Chapter+1));
+            }
             Save(true);
             Cue("finish", Player.transform.position);
             SetScreen(ScreenState.Complete);
         }
-        public void Checkpoint() { if (Player) { Save(false); Notice("检查点已保存"); } }
+        public void Checkpoint() { if (Player) { Save(false); if (!IsCampaign) Notice("检查点已保存"); } }
         public void Notice(string message) { Message = message; MessageUntil = Time.unscaledTime + 2.8f; }
         public void Cue(string key, Vector3 pos) { if (sound) sound.Cue(key, pos); }
         void Save(bool complete)
         {
             var data = new WorkshopSave
             {
+                mechanisms = Chapter==1 ? Level.CrownDialSave : Chapter>1 ? Level.SequelMechanismSave : 0,
                 flags = Level.SaveFlags, form = Player.Form, completed = complete,
                 health = (float[])Player.Health.Clone(), cooldown = new float[5]
             };
             for (int i = 0; i < 5; i++) data.cooldown[i] = Mathf.Max(0, Player.ReadyAt[i] - Time.time);
-            PlayerPrefs.SetString(IsCampaign ? CampaignKey : SaveKey, JsonUtility.ToJson(data));
+            PlayerPrefs.SetString(SaveKeys[Chapter], JsonUtility.ToJson(data));
             PlayerPrefs.Save();
         }
-        static WorkshopSave ReadSave(bool campaign)
+        static WorkshopSave ReadSave(int chapter)
         {
-            string key = campaign ? CampaignKey : SaveKey;
+            string key = SaveKeys[chapter];
             if (!PlayerPrefs.HasKey(key)) return null;
             try
             {
                 var data = JsonUtility.FromJson<WorkshopSave>(PlayerPrefs.GetString(key));
-                return data != null && data.Valid && (!campaign || data.flags < 256) ? data : null;
+                return data != null && data.Valid && (chapter==0 || data.flags < (chapter==1 ? 1024 : 128)) ? data : null;
             }
             catch (ArgumentException) { return null; }
         }
@@ -201,7 +238,8 @@ namespace ShifterGame
         {
             var k = Keyboard.current;
             if (k == null) return;
-            if (ScreenMode == ScreenState.Title && k.enterKey.wasPressedThisFrame) { StartCampaign(CanContinueCampaign); return; }
+            if (ScreenMode == ScreenState.Title && k.enterKey.wasPressedThisFrame) { StartChapter(ContinueChapter,CanContinueCampaign); return; }
+            if (ScreenMode==ScreenState.Chapters && k.escapeKey.wasPressedThisFrame) { CloseChapters(); return; }
             if (ScreenMode == ScreenState.Wheel)
             {
                 if (k.escapeKey.wasPressedThisFrame) { Resume(); return; }
@@ -231,9 +269,14 @@ namespace ShifterGame
                 supportedHeight = Mathf.Max(0f, focus.y);
 
             float targetHeight = supportedHeight * .48f;
-            float previousHeight = view.transform.position.y - CameraOffset.y;
-            focus.y = snap ? targetHeight : Mathf.Lerp(previousHeight, targetHeight, 1f - Mathf.Exp(-9f * Time.deltaTime));
-            view.transform.position = focus + CameraOffset;
+            cameraGroundHeight = snap ? targetHeight : Mathf.Lerp(cameraGroundHeight, targetHeight, 1f - Mathf.Exp(-9f * Time.deltaTime));
+            focus.y = cameraGroundHeight;
+            float reveal = Level.LandmarkFraming(focus.z);
+            landmarkFraming = snap ? reveal : Mathf.Lerp(landmarkFraming, reveal, 1f - Mathf.Exp(-4f * Time.deltaTime));
+            focus.x *= 1f - .62f * landmarkFraming;
+            focus += new Vector3(0f,3.8f,6.7f) * landmarkFraming;
+            view.orthographicSize = standardViewSize + 2.8f * landmarkFraming;
+            view.transform.position = focus + CameraOffset * (1f + .24f * landmarkFraming);
             if (snap) view.transform.rotation = Quaternion.LookRotation(-CameraOffset, Vector3.up);
         }
         void OnDestroy()

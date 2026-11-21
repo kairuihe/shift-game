@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -20,14 +21,19 @@ namespace ShifterGame
         GameObject courtDoor;
         BoxCollider crownGrille, rootDeck;
         RoyalWaterworksArt royalArt;
-        ShifterEnemy courtPike, courtBow, warden, royalBow;
+        const int NorthBankSecure=512;
+        readonly List<ShifterEnemy> southPatrol=new List<ShifterEnemy>();
+        readonly List<ShifterEnemy> northPatrol=new List<ShifterEnemy>();
+        readonly List<ShifterEnemy> royalEscort=new List<ShifterEnemy>();
+        ShifterEnemy warden;
+        bool southRelief, northDeployed, pressureEcho;
         LineRenderer floodLimit, floodClock;
         Vector3 strikeAt;
         float bridgeLength, weightTravel, wheelDegrees, tideTimer, strikeStart = -1, strikeRadius, nextStrike;
         bool startedCrown, chasingShadow, beyondGrille, arenaStarted, reinforcements;
 
-        bool Crown => Session && Session.IsCampaign;
-        bool SouthOpen => (flags & (WeightSet | ChartLit | CourtSecured)) == (WeightSet | ChartLit | CourtSecured);
+        bool Crown => gameObject.scene.name == ShifterSession.CampaignScene;
+        bool SouthOpen => (flags & (WeightSet | ChartLit | CourtSecured)) == (WeightSet | ChartLit | CourtSecured) && Set(DistributorAligned);
         public ShifterEnemy CrownWarden => warden;
         Vector3 CrownCheckpoint => Set(WardenDown) ? new Vector3(0,.1f,55) :
             Set(WindlassOpen) ? new Vector3(0,.1f,40) :
@@ -40,18 +46,10 @@ namespace ShifterGame
         {
             get
             {
-                if (!SouthOpen)
-                {
-                    if (!Set(WeightSet) && !Set(ChartLit)) return "夺回南门：压下西侧配重，点亮东侧日晷";
-                    if (!Set(WeightSet)) return "让 Stone 将西侧配重推上石轨";
-                    if (!Set(ChartLit)) return "让 Halo 照亮东侧的日晷水图";
-                    return "清除南门广场上的两名哨兵";
-                }
-                if (!Set(WheelBraked)) return "让 Iris 冻住渠南东侧失控的水轮";
-                if (!Set(RootsWoven)) return "在渠南西侧唤醒根桩，架桥渡过旱渠";
-                if (!Set(WindlassOpen)) return "让 Trace 穿过影栅，到栅后扳动绞盘";
-                if (!Set(WardenDown)) return warden && !warden.Alive ? "清除守闸人的援军" : "前往北方王庭，击败守闸人";
-                return Set(RiverFlowing) ? "城中重新响起水声" : "在三孔总闸前扳动应急手轮";
+                if (!SouthOpen) return "重开南城水门";
+                if (!Set(WindlassOpen)) return "越过断渠，进入王庭";
+                if (!Set(WardenDown)) return "夺回总闸";
+                return Set(RiverFlowing) ? "河水重返王城" : "恢复主渠水压";
             }
         }
 
@@ -65,6 +63,7 @@ namespace ShifterGame
                 collision = Node("Royal promenade footing", shell);
                 BuildCrownStonework();
             }
+            PrepareCrownDetail(shell);
             royalArt = GetComponentInChildren<RoyalWaterworksArt>(true);
             if (!royalArt) royalArt = RoyalWaterworksArt.Create(transform,10.5f,-15f,62f,8f);
         }
@@ -74,6 +73,7 @@ namespace ShifterGame
             PrepareCrownArchitecture();
             actions = Node("Cistern mechanisms",transform);
             BuildCrownInstruments();
+            BuildCrownRegulators();
             Color warningColor = new Color(.96f,.27f,.10f);
             floodLimit = ShifterCombat.NewLine("Pressure burst perimeter",actions,.12f,warningColor);
             floodClock = ShifterCombat.NewLine("Pressure buildup",actions,.075f,new Color(1f,.72f,.28f));
@@ -82,9 +82,10 @@ namespace ShifterGame
 
         void RestoreCrown(int saved)
         {
-            flags = saved & 255;
-            RemoveEnemy(ref courtPike); RemoveEnemy(ref courtBow);
-            RemoveEnemy(ref warden); RemoveEnemy(ref royalBow);
+            flags = saved & 1023;
+            RecallSquad(southPatrol); RecallSquad(northPatrol); RecallSquad(royalEscort);
+            RemoveEnemy(ref warden);
+            southRelief=northDeployed=pressureEcho=false;
             chasingShadow = beyondGrille = arenaStarted = reinforcements = startedCrown = false;
             tideTimer = wheelDegrees = 0; strikeStart = -1;
             weightTravel = Set(WeightSet) ? 1 : 0;
@@ -100,8 +101,8 @@ namespace ShifterGame
             ShowWarning(false);
             if (!Set(CourtSecured))
             {
-                courtPike = ShifterEnemy.Spawn(new Vector3(.8f,.08f,1.7f),false,actions);
-                courtBow = ShifterEnemy.Spawn(new Vector3(1.5f,.08f,8.4f),true,actions);
+                Deploy(southPatrol,EnemyRole.Guard,.8f,1.7f);
+                Deploy(southPatrol,EnemyRole.Archer,1.5f,8.4f);
             }
         }
 
@@ -128,12 +129,12 @@ namespace ShifterGame
                         MarkCrown(WeightSet,"配重压住了旧城门的链条。");
                         return true;
                     }
-                    Session.Notice("配重石位于南门广场西侧的铜轨上"); return false;
+                    return false;
                 case 1:
                     if (!Set(ChartLit) && CrownNear(feet,CrownChart,3.25f))
                     {
                         sunLines.gameObject.SetActive(true);
-                        MarkCrown(ChartLit,"水图显出一行字：沿枯渠向北，重开三孔总闸。");
+                        MarkCrown(ChartLit,"失去光泽的釉面再次发亮。");
                     }
                     return true;
                 case 2:
@@ -151,10 +152,10 @@ namespace ShifterGame
                     if (Set(WheelBraked) && !Set(RootsWoven) && CrownNear(feet,CrownRoot,3.2f))
                     {
                         Session.Cue("grow",CrownRoot);
-                        MarkCrown(RootsWoven,"藤根已经抓住对岸。穿过新桥，前往北岸铰链岗。");
+                        MarkCrown(RootsWoven,"藤根抓住了对岸。");
                         return true;
                     }
-                    Session.Notice(Set(WheelBraked) ? "根桩在断渠南岸西侧" : "桥桩仍在震动，先冻住东侧水轮");
+                    if (CrownNear(feet,CrownRoot,3.2f)) Session.Notice("桥桩随闸轮剧烈颤动。");
                     return false;
                 case 4:
                     chasingShadow=Set(RootsWoven) && feet.z>25 && feet.z<33.8f && Mathf.Abs(feet.x)<8;
@@ -176,15 +177,14 @@ namespace ShifterGame
             if (!startedCrown)
             {
                 startedCrown=true;
-                if (flags==0) Session.Notice("王城已经断水三天。守水人的最后一封信落在南桥边。");
+                if (flags==0) Session.Notice("断水第三天，南城的井底露出了白石。");
             }
-            if (!Set(CourtSecured) && courtPike && courtBow && !courtPike.Alive && !courtBow.Alive)
-                MarkCrown(CourtSecured,Set(WeightSet) && Set(ChartLit) ? "南门链锁松开，前往干涸的渡槽。" : "哨兵已退，广场上的机关可以安全操作了。");
+            UpdateWaterPatrols(feet);
 
             if (chasingShadow && p.ShadowLeft>0 && feet.z>34.35f && p.Form==4)
             {
                 chasingShadow=false; beyondGrille=true;
-                Session.Notice("已穿过影栅。扳动左侧绞盘，让所有人通过。");
+                Session.Cue("step",feet);
             }
             if (chasingShadow && p.ShadowLeft<=0) chasingShadow=false;
             AnimateCrown();
@@ -204,17 +204,11 @@ namespace ShifterGame
         {
             var feet=p.transform.position;
             if(Set(RiverFlowing)) return "";
-            if(CrownNear(feet,CrownLetter,2.65f)) return "F  拾起守水人的信";
-            if(!Set(WeightSet) && CrownNear(feet,CrownWeight,3.05f)) return "Stone  ·  E 将配重推上石轨";
-            if(!Set(ChartLit) && CrownNear(feet,CrownChart,3.25f)) return "Halo  ·  E 照亮日晷上的河道图";
-            if(!SouthOpen) return feet.z>9 ? "门链连接着西侧石轨和东侧日晷" : "";
-            if(!Set(WheelBraked) && CrownNear(feet,CrownWheel,5.2f)) return "Iris  ·  朝东侧闸轮瞄准，按 E 冻结";
-            if(!Set(RootsWoven) && CrownNear(feet,CrownRoot,3.4f)) return Set(WheelBraked) ? "Flora  ·  E 让藤蔓越过旱渠" : "根桩在震动，先冻结右侧闸轮";
-            if(!Set(WindlassOpen) && feet.z>29 && feet.z<34.3f) return "Trace  ·  在栅栏前按 E，向北穿过";
-            if(!Set(WindlassOpen) && CrownNear(feet,CrownLever,2.75f))
-                return p.ShadowLeft>0 ? "等影行结束，扳动绞盘" : "F  放下影栅";
-            if(Set(WardenDown) && CrownNear(feet,CrownOutlet,3)) return "F  扳动总闸，让河水回城";
-            if(strikeStart>=0) return "泄压口即将喷发，离开红圈！";
+            if(CrownNear(feet,CrownLetter,2.0f)) return "F  阅读守水人的信";
+            string device=RegulatorPrompt(feet);
+            if(device!=null) return device;
+            if(!Set(WindlassOpen) && CrownNear(feet,CrownLever,2.35f)) return "F  操作绞盘";
+            if(Set(WardenDown) && CrownNear(feet,CrownOutlet,2.3f)) return "F  操作总闸";
             return "";
         }
 
@@ -222,13 +216,18 @@ namespace ShifterGame
         {
             if(p.ShadowLeft>0) return;
             Vector3 feet=p.transform.position;
-            if(CrownNear(feet,CrownLetter,2.65f))
+            if(OperateRegulator(feet)) return;
+            if(CrownNear(feet,CrownLetter,2.0f))
             {
-                Session.Notice("「孩子们在空井边排队。请把河水带回来。」——守水人 莉娅");
+                Session.Notice("「陶画记得水从哪里来。老铜轴一旦旋动，总把东邻也带过一齿。」——莉娅");
                 return;
             }
             if(!Set(WindlassOpen) && Set(RootsWoven) && beyondGrille && CrownNear(feet,CrownLever,2.75f))
             {
+                if(!Set(NorthBankSecure))
+                {
+                    Session.Notice("巡队仍守着绞盘。");return;
+                }
                 crownGrille.transform.parent.gameObject.SetActive(false);
                 chainHandle.localRotation=Quaternion.Euler(55,0,0);
                 Session.Cue("lock",CrownLever);
@@ -236,6 +235,7 @@ namespace ShifterGame
             }
             if(Set(WardenDown) && !Set(RiverFlowing) && CrownNear(feet,CrownOutlet,3))
             {
+                if (mainVolume!=4) { Session.Notice("手轮咬死。铜浮标还没对准第四道刻痕。"); return; }
                 outletHandle.localRotation=Quaternion.Euler(72,0,0);
                 royalArt.SetFlow(true); Session.Cue("lock",CrownOutlet);
                 tideTimer=0;
@@ -271,6 +271,50 @@ namespace ShifterGame
             floodLimit.enabled=show; floodClock.enabled=show;
         }
 
+        void Deploy(List<ShifterEnemy> squad,EnemyRole role,float x,float z)
+        {
+            squad.Add(ShifterEnemy.Spawn(new Vector3(x,.08f,z),role,actions));
+        }
+        static bool SquadClear(List<ShifterEnemy> squad)
+        {
+            foreach(var enemy in squad) if(enemy && enemy.Alive) return false;
+            return true;
+        }
+        static void RecallSquad(List<ShifterEnemy> squad)
+        {
+            foreach(var member in squad)
+            {
+                var enemy=member;RemoveEnemy(ref enemy);
+            }
+            squad.Clear();
+        }
+        void UpdateWaterPatrols(Vector3 feet)
+        {
+            if(!Set(CourtSecured) && SquadClear(southPatrol))
+            {
+                if(!southRelief)
+                {
+                    southRelief=true;
+                    Deploy(southPatrol,EnemyRole.Bulwark,2.65f,6.65f);
+                    Deploy(southPatrol,EnemyRole.Lancer,-3.8f,7.65f);
+                    Deploy(southPatrol,EnemyRole.Sapper,3.8f,10.5f);
+                    Session.Cue("warn",new Vector3(0,0,9));
+                    Session.Notice("城门的卫队听见了钟声。");
+                }
+                else MarkCrown(CourtSecured,"南门卫队撤下了最后一面旗。");
+            }
+            if(!Set(RootsWoven) || Set(WindlassOpen) || Set(NorthBankSecure)) return;
+            if(!northDeployed && feet.z>=25.2f)
+            {
+                northDeployed=true;
+                Deploy(northPatrol,EnemyRole.Lancer,3.95f,28.8f);
+                Deploy(northPatrol,EnemyRole.Bulwark,-3.4f,30.5f);
+                Deploy(northPatrol,EnemyRole.Archer,3.3f,32.1f);
+            }
+            if(northDeployed && SquadClear(northPatrol))
+                MarkCrown(NorthBankSecure,"铰链岗的守军已退。");
+        }
+
         void UpdateRoyalDuel(ShifterPlayer player)
         {
             Vector3 feet=player.transform.position;
@@ -279,21 +323,23 @@ namespace ShifterGame
                 if (feet.z<41) return;
                 arenaStarted=true;
                 warden=ShifterEnemy.SpawnWarden(new Vector3(0,.08f,50.5f),actions);
+                Deploy(royalEscort,EnemyRole.Lancer,-3.7f,48.6f);
                 nextStrike=Time.time+4.2f;
                 Session.Notice("守闸人拔下了泄压栓。看准地上的红圈再出手。");
-            }
-            if (!warden.Alive)
-            {
-                strikeStart=-1; ShowWarning(false);
-                if (!royalBow || !royalBow.Alive)
-                    MarkCrown(WardenDown,"守闸人倒下了。最后的手轮就在王庭北端。");
-                return;
             }
             if (!reinforcements && warden.Health<=warden.Maximum*.55f)
             {
                 reinforcements=true;
-                royalBow=ShifterEnemy.Spawn(new Vector3(4.25f,.08f,53.2f),true,actions);
-                Session.Notice("东侧箭廊的援军出现了，泄压速度正在加快。");
+                Deploy(royalEscort,EnemyRole.Archer,4.25f,53.2f);
+                Deploy(royalEscort,EnemyRole.Sapper,-4.6f,55.4f);
+                Session.Notice("箭廊响起号角，泄压阀开始连跳。");
+            }
+            if (!warden.Alive)
+            {
+                strikeStart=-1; ShowWarning(false);
+                if (SquadClear(royalEscort))
+                    MarkCrown(WardenDown,"王庭中的兵器声渐渐消失。");
+                return;
             }
             if (warden.Frozen || feet.z<39f)
             {
@@ -303,7 +349,7 @@ namespace ShifterGame
             if (strikeStart<0)
             {
                 if(Time.time<nextStrike || Flat(feet,warden.transform.position)>13.5f) return;
-                strikeAt=Flat(feet,warden.transform.position)<3.5f ? warden.transform.position : feet;
+                strikeAt=!pressureEcho && Flat(feet,warden.transform.position)<3.5f ? warden.transform.position : feet;
                 strikeAt.y=.09f; strikeRadius=reinforcements?2.75f:2.45f;
                 strikeStart=Time.time; ShowWarning(true);
                 ShifterCombat.Circle(floodLimit,strikeAt,strikeRadius);
@@ -313,7 +359,8 @@ namespace ShifterGame
             ShifterCombat.Circle(floodClock,strikeAt,Mathf.Lerp(.12f,strikeRadius,fraction));
             if(fraction<1) return;
             ShowWarning(false); strikeStart=-1;
-            nextStrike=Time.time+(reinforcements?3.1f:4.2f);
+            pressureEcho=reinforcements && !pressureEcho;
+            nextStrike=Time.time+(pressureEcho?.55f:reinforcements?3.4f:4.1f);
             ShifterCombat.Flash(actions,strikeAt,strikeRadius,new Color(.22f,.85f,.9f),.38f);
             var inkEffects=ShifterInk.InScene();
             if(inkEffects)

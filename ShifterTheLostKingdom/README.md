@@ -1,12 +1,18 @@
 # Shifter: The Lost Kingdom
 
-## 第一章 · 断流王城（0.4.0）
+## 三章战役（0.5.0）
 
-在标题画面选择「进入第一章 · 断流王城」，或按 Enter。五位英雄从本章开始即可使用。教学完成后的结算画面也可以进入第一章。教学与剧情各自保存进度。
+从标题画面选择「进入 · 断流王城」。五位英雄从第一章即可使用。每章完成后，可在结算画面直接进入下一章，或在标题画面的「章节选择」中重玩已解锁的章节。教学和三章战役各有独立的检查点。机关在操作后会记录位置。
 
-王城断水三天。南桥留下了守水人的信，西侧的配重和东侧的日晷控制着城门。打开南门后，沿干涸的水渠北上，穿过影栅，进入守闸人的王庭。在守闸人脚下与玩家站位周围留意泄压预警，击败守军后在三孔总闸按 F 让河水回城。
+| 章节 | 地点与目标 | 正式场景 |
+| --- | --- | --- |
+| 一 · 断流王城 | 沿行会码头找出南门铜盘的规律，在守闸人的庭院恢复总闸水压。留意石阶上的镶嵌画和量槽刻度。 | `CrownAqueduct.unity` |
+| 二 · 雾港钟楼 | 找回领港钟的和声，放下装船栈桥，穿过摆锤工坊，让归航钟重新响起。 | `MistHarbor.unity` |
+| 三 · 黑冠天文台 | 在折光台引导星光，穿过断裂的星桥，在王冠穹顶夺回黑冠。 | `BlackCrownObservatory.unity` |
 
-正式场景是 `Assets/Shifter/Scenes/CrownAqueduct.unity`。在 Unity 中直接打开它并点 Play 可从本章起点开始。场景里可编辑水渠路面、碰撞、闸门、城墙、拱廊、水轮与河床。五位英雄的可编辑模型位于 `ArtSource/Shifter/`，运行时 FBX 位于 `Assets/Shifter/Resources/Shifter/Models/`。
+三场王城遭遇战共有 12 名守军。盾卫会挡住正面轻击，长枪兵会在冲锋前标出路线，投罐手会把火罐投向玩家所在的位置。五位英雄可以在走动中蓄力。近距离按 F 可以查看场景内的书信与铭文，暂停菜单可查操作。
+
+三章场景都位于 `Assets/Shifter/Scenes/`，在 Unity 中直接打开任一场景并点 Play 可从该章起点开始。五位英雄的 Blender 源模型位于 `ArtSource/Shifter/`，运行时 FBX 位于 `Assets/Shifter/Resources/Shifter/Models/`。
 
 ## 教学试玩 0.2.3 · 余烬修复所
 
@@ -52,7 +58,7 @@
 
 | 工程位置 | 内容 |
 | --- | --- |
-| `ArtSource/Shifter/` | 15 个可编辑 Blender 模型，含五位英雄、两种敌人和八件场景道具 |
+| `ArtSource/Shifter/` | 可编辑的 Blender 模型，含五位英雄、敌人、水利设施和教学道具 |
 | `Assets/Shifter/Resources/Shifter/` | 游戏内 FBX、封面、五张插画角色牌、表面纹理、攻击笔触图集、字体和音效 |
 | `Assets/Shifter/Scenes/EmberWorkshop.unity`、`Assets/Shifter/Workshop/` | 教学场景、材质和静态网格 |
 | `Assets/Shifter/Art/` | 角色与道具材质、漫画描线着色器、远景铸造厂和水渠拱廊插画 |
