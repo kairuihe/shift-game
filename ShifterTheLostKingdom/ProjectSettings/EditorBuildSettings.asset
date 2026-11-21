@@ -8,5 +8,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Shifter/Scenes/EmberWorkshop.unity
     guid: 8548abe48ce9343d0935dc275c255504
+  - enabled: 1
+    path: Assets/Shifter/Scenes/CrownAqueduct.unity
+    guid: 4dd2393c4e3340459c00a201d68fd911
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

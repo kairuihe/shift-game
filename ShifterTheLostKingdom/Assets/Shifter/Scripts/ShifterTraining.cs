@@ -34,7 +34,7 @@ namespace ShifterGame
                 return i;
             }
         }
-        public int ActiveLesson => Set(TrainingOpen) ? CompletedLessons : -1;
+        public int ActiveLesson => !Crown && Set(TrainingOpen) ? CompletedLessons : -1;
         public bool LessonSkillDone => skillSeen;
         public bool LessonHitDone => weaponSeen;
         public string LessonName => ActiveLesson<0 ? "水渠修复所" : Halls[ActiveLesson];
@@ -78,7 +78,7 @@ namespace ShifterGame
 
         public void RecordWeaponHit(int attackingForm, ShifterEnemy target)
         {
-            if (weaponSeen || !target || target!=trainee || ActiveLesson!=attackingForm) return;
+            if (Crown || weaponSeen || !target || target!=trainee || ActiveLesson!=attackingForm) return;
             weaponSeen=true;
             Session.Notice(ShifterPlayer.Names[attackingForm]+" · 武器命中已记录");
         }

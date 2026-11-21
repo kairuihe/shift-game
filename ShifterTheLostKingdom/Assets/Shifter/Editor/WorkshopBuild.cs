@@ -12,6 +12,32 @@ namespace ShifterGame
     public static class WorkshopBuild
     {
         public const string ScenePath="Assets/Shifter/Scenes/EmberWorkshop.unity";
+        public const string ChapterPath="Assets/Shifter/Scenes/CrownAqueduct.unity";
+        public static void BakeCrownArchitecture()
+        {
+            const string meshPath = "Assets/Shifter/Scenes/CrownAqueductArchitecture.asset";
+            if (File.Exists(meshPath)) throw new IOException("The chapter already has authored architecture.");
+            var scene = EditorSceneManager.OpenScene(ChapterPath);
+            var level = UnityEngine.Object.FindFirstObjectByType<ShifterLevel>();
+            level.PrepareCrownArchitecture();
+            UnityEngine.Object container = null;
+            void Store(UnityEngine.Object asset)
+            {
+                if (!asset || EditorUtility.IsPersistent(asset)) return;
+                if (!container)
+                {
+                    container = asset;
+                    AssetDatabase.CreateAsset(asset, meshPath);
+                }
+                else AssetDatabase.AddObjectToAsset(asset, meshPath);
+            }
+            foreach (var f in level.GetComponentsInChildren<MeshFilter>(true)) Store(f.sharedMesh);
+            foreach (var r in level.GetComponentsInChildren<MeshRenderer>(true))
+                foreach (var m in r.sharedMaterials) Store(m);
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Failed to save the chapter.");
+        }
         public static void CreateScene()
         {
             if (File.Exists(ScenePath)) throw new IOException("An authored workshop already exists.");
@@ -60,7 +86,7 @@ namespace ShifterGame
             session.PlayerPrefab=prefab.GetComponent<ShifterPlayer>();
             session.Level=level;
             EditorSceneManager.SaveScene(scene,ScenePath);
-            EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
+            EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true),new EditorBuildSettingsScene(ChapterPath,true)};
             AssetDatabase.SaveAssets();
             Debug.Log("Saved playable workshop scene, geometry, materials and player prefab.");
         }
@@ -73,7 +99,7 @@ namespace ShifterGame
             var path = Environment.GetEnvironmentVariable(outputVariable);
             if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Specify " + outputVariable + ".");
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-                scenes = new[] { ScenePath }, locationPathName = path, target = target, options = options
+                scenes = new[] { ScenePath, ChapterPath }, locationPathName = path, target = target, options = options
             });
             if (report.summary.result != BuildResult.Succeeded) throw new Exception(report.summary.result.ToString());
             Debug.Log($"Workshop {target} build succeeded: {report.summary.totalSize} bytes.");

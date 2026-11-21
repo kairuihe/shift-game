@@ -35,6 +35,22 @@ namespace ShifterGame
             go.transform.SetParent(parent,true);go.transform.position=feet;
             var enemy=go.AddComponent<ShifterEnemy>();enemy.Setup(archer);return enemy;
         }
+        public static ShifterEnemy SpawnWarden(Vector3 feet, Transform parent)
+        {
+            var enemy = Spawn(feet,false,parent);
+            enemy.name = "Keeper of the Floodgate";
+            enemy.Maximum = enemy.Health = 245;
+            enemy.guardDamage = 19;
+            enemy.guardSpeed = 2.3f;
+            enemy.guardReach = 2.35f;
+            var armor = enemy.transform.Find("Guard");
+            if (armor) armor.localScale *= 1.23f;
+            enemy.Body.height = 1.95f;
+            enemy.Body.center = Vector3.up * .975f;
+            enemy.Body.radius = .44f;
+            return enemy;
+        }
+
         void Awake()
         {
             Body=GetComponent<CharacterController>();

@@ -34,10 +34,15 @@ namespace ShifterGame
         public string Message { get; private set; }
         public int WheelChoice;
         public static float Master = 0.82f, Effects = 0.85f, Music = 0.38f;
-        public bool CanContinue => ReadSave() != null;
+        public const string TutorialScene = "EmberWorkshop";
+        public const string CampaignScene = "CrownAqueduct";
+        public bool IsCampaign => gameObject.scene.name == CampaignScene;
+        public bool CanContinue { get; private set; }
+        public bool CanContinueCampaign { get; private set; }
         public ScreenState SettingsReturn { get; private set; }
         public float MessageUntil { get; private set; }
         const string SaveKey = "emberworkshop.tutorial.v1";
+        const string CampaignKey = "shifter.crown-aqueduct.v1";
         enum Arrival { Title, New, Continue, Retry }
         static Arrival next;
         WorkshopAudio sound;
@@ -73,11 +78,24 @@ namespace ShifterGame
             next = Arrival.Title;
             if (arrival == Arrival.Title)
             {
-                SetScreen(ScreenState.Title);
-                return;
+                if (IsCampaign)
+                    arrival = Arrival.New;
+                else
+                {
+                    CanContinue = ReadSave(false) != null;
+                    var chapter = ReadSave(true);
+                    CanContinueCampaign = chapter != null && !chapter.completed;
+                    SetScreen(ScreenState.Title);
+                    return;
+                }
             }
-            var saved = arrival == Arrival.New ? null : ReadSave();
-            HasSigil = saved != null && (saved.flags & 1) != 0;
+            var saved = arrival == Arrival.New ? null : ReadSave(IsCampaign);
+            if (IsCampaign && saved != null && saved.completed && arrival == Arrival.Continue)
+            {
+                arrival = Arrival.New;
+                saved = null;
+            }
+            HasSigil = IsCampaign || (saved != null && (saved.flags & 1) != 0);
             Level.Build();
             Player = Instantiate(PlayerPrefab,transform);
             Player.name = "Apprentice";
@@ -98,14 +116,15 @@ namespace ShifterGame
             if (arrival == Arrival.New) Save(false);
         }
 
-        public void StartTutorial(bool resume) => Reload(resume ? Arrival.Continue : Arrival.New);
-        public void Retry() => Reload(Arrival.Retry);
-        public void ToTitle() => Reload(Arrival.Title);
-        void Reload(Arrival destination)
+        public void StartTutorial(bool resume) => Reload(TutorialScene, resume ? Arrival.Continue : Arrival.New);
+        public void StartCampaign(bool resume) => Reload(CampaignScene, resume ? Arrival.Continue : Arrival.New);
+        public void Retry() => Reload(gameObject.scene.name, Arrival.Retry);
+        public void ToTitle() => Reload(TutorialScene, Arrival.Title);
+        void Reload(string scene, Arrival destination)
         {
             next = destination;
             SetScreen(ScreenState.Title);
-            SceneManager.LoadScene(gameObject.scene.buildIndex);
+            SceneManager.LoadScene(scene);
         }
 
         public void GainSigil() { HasSigil = true; }
@@ -155,16 +174,17 @@ namespace ShifterGame
                 health = (float[])Player.Health.Clone(), cooldown = new float[5]
             };
             for (int i = 0; i < 5; i++) data.cooldown[i] = Mathf.Max(0, Player.ReadyAt[i] - Time.time);
-            PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(data));
+            PlayerPrefs.SetString(IsCampaign ? CampaignKey : SaveKey, JsonUtility.ToJson(data));
             PlayerPrefs.Save();
         }
-        static WorkshopSave ReadSave()
+        static WorkshopSave ReadSave(bool campaign)
         {
-            if (!PlayerPrefs.HasKey(SaveKey)) return null;
+            string key = campaign ? CampaignKey : SaveKey;
+            if (!PlayerPrefs.HasKey(key)) return null;
             try
             {
-                var data = JsonUtility.FromJson<WorkshopSave>(PlayerPrefs.GetString(SaveKey));
-                return data != null && data.Valid ? data : null;
+                var data = JsonUtility.FromJson<WorkshopSave>(PlayerPrefs.GetString(key));
+                return data != null && data.Valid && (!campaign || data.flags < 256) ? data : null;
             }
             catch (ArgumentException) { return null; }
         }
@@ -181,7 +201,7 @@ namespace ShifterGame
         {
             var k = Keyboard.current;
             if (k == null) return;
-            if (ScreenMode == ScreenState.Title && k.enterKey.wasPressedThisFrame) { StartTutorial(false); return; }
+            if (ScreenMode == ScreenState.Title && k.enterKey.wasPressedThisFrame) { StartCampaign(CanContinueCampaign); return; }
             if (ScreenMode == ScreenState.Wheel)
             {
                 if (k.escapeKey.wasPressedThisFrame) { Resume(); return; }

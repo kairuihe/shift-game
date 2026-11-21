@@ -48,9 +48,12 @@ namespace ShifterGame
                 case ScreenState.Title: Title(); break;
                 case ScreenState.Playing: Hud(); break;
                 case ScreenState.Wheel: Wheel(); break;
-                case ScreenState.Pause: Dialog("暂停","余烬修复所",false); break;
+                case ScreenState.Pause: Dialog("暂停",S.IsCampaign?"第一章 · 断流王城":"余烬修复所",false); break;
                 case ScreenState.Defeat: Dialog("印记熄灭","从最近检查点重试，五种形态的生命将恢复。",false); break;
-                case ScreenState.Complete: Dialog("五相试炼完成","五位英雄的武器与技能都已掌握，你已打通烬炉工坊。",true); break;
+                case ScreenState.Complete:
+                    if(S.IsCampaign) Dialog("王城复流","水重新流过王都的引水渠，城下的蓄水池终于迎来第一股清流。",true);
+                    else Dialog("五相试炼完成","烬炉工坊的试炼已经结束。王城的引水渠正等着你。",true);
+                    break;
                 case ScreenState.Settings: SettingsPanel(); break;
             }
             GUI.matrix=matrix; GUI.color=Color.white;
@@ -78,19 +81,21 @@ namespace ShifterGame
         {
             if (cover) GUI.DrawTexture(new Rect(0,0,w,h),cover,ScaleMode.ScaleAndCrop);
             GUI.DrawTexture(new Rect(0,0,w*.66f,h),titleShade);
-            float x=w*.072f, y=h*.20f;
+            float x=w*.072f, y=h*.13f;
             Fill(new Rect(x,y,54,3),brass);
-            Text(new Rect(x,y+14,400,26),"余 烬 修 复 所",17,brass);
+            Text(new Rect(x,y+14,400,26),"第 一 章    /    断 流 王 城",17,brass);
             Text(new Rect(x-3,y+44,510,84),"Shifter:",73,paper,TextAnchor.MiddleLeft,true);
             Text(new Rect(x,y+119,510,48),"The Lost Kingdom",39,paper,TextAnchor.MiddleLeft,true);
             float by=y+190;
-            if(Button(new Rect(x,by,252,42),"进入教学",true)) S.StartTutorial(false);
-            if(Button(new Rect(x,by+49,252,38),"从检查点继续",false,S.CanContinue)) S.StartTutorial(true);
+            if(Button(new Rect(x,by,270,44),S.CanContinueCampaign?"继续第一章 · 断流王城":"进入第一章 · 断流王城",true)) S.StartCampaign(S.CanContinueCampaign);
+            if(Button(new Rect(x,by+52,270,38),"进入教学 · 余烬修复所")) S.StartTutorial(false);
+            if(S.CanContinue && Button(new Rect(x,by+97,270,36),"继续教学检查点")) S.StartTutorial(true);
+            float settingsY = by+(S.CanContinue?141:97);
 #if UNITY_WEBGL && !UNITY_EDITOR
-            if(Button(new Rect(x,by+94,252,36),"设置")) S.Settings();
+            if(Button(new Rect(x,settingsY,270,36),"设置")) S.Settings();
 #else
-            if(Button(new Rect(x,by+94,122,36),"设置")) S.Settings();
-            if(Button(new Rect(x+130,by+94,122,36),"退出")) Quit();
+            if(Button(new Rect(x,settingsY,131,36),"设置")) S.Settings();
+            if(Button(new Rect(x+139,settingsY,131,36),"退出")) Quit();
 #endif
         }
         void Portrait(Rect r,int i)
@@ -156,6 +161,25 @@ namespace ShifterGame
         void ObjectivePanel()
         {
             var level=S.Level;
+            if(S.IsCampaign)
+            {
+                float left=w-365;
+                Fill(new Rect(left,15,347,93),ink);
+                Fill(new Rect(left,15,4,93),brass);
+                Text(new Rect(left+15,20,318,24),"断流王城   /   "+level.CampaignArea,15,brass);
+                Text(new Rect(left+15,45,318,55),level.Objective,16,paper);
+                var boss=level.CrownWarden;
+                if(boss && boss.Alive)
+                {
+                    float hp=Mathf.Clamp01(boss.Health/boss.Maximum);
+                    Fill(new Rect(left,113,347,51),ink);
+                    Text(new Rect(left+15,115,183,25),hp>.55f?"守闸人":"守闸人 · 紧急泄压",16,paper);
+                    Text(new Rect(left+196,115,135,25),Mathf.CeilToInt(boss.Health)+" / "+Mathf.CeilToInt(boss.Maximum),14,muted,TextAnchor.MiddleRight);
+                    Fill(new Rect(left+15,144,317,8),washed);
+                    Fill(new Rect(left+15,144,317*hp,8),new Color(.89f,.38f,.21f));
+                }
+                return;
+            }
             int lesson=level.ActiveLesson;
             const float width=330;
             float x=w-width-18;
@@ -213,7 +237,7 @@ namespace ShifterGame
             Fill(new Rect(0,0,w,h),new Color(.02f,.04f,.05f,.75f));
             float x=(w-465)/2,y=(h-325)/2;
             Fill(new Rect(x,y,465,325),ink); Fill(new Rect(x,y,465,3),brass);
-            Text(new Rect(x+30,y+19,408,35),complete?"Shifter: The Lost Kingdom":"EMBER WORKSHOP",18,brass,TextAnchor.MiddleLeft,true);
+            Text(new Rect(x+30,y+19,408,35),S.IsCampaign?"THE CROWN AQUEDUCT":"EMBER WORKSHOP",18,brass,TextAnchor.MiddleLeft,true);
             Text(new Rect(x+30,y+64,410,55),heading,33,paper);
             Text(new Rect(x+30,y+124,410,39),description,16,muted);
             if (S.ScreenMode==ScreenState.Pause)
@@ -222,12 +246,17 @@ namespace ShifterGame
                 if(Button(new Rect(x+237,y+180,190,43),"设置")) S.Settings();
                 if(Button(new Rect(x+30,y+236,397,43),"返回标题")) S.ToTitle();
             }
+            else if(complete)
+            {
+                if(Button(new Rect(x+30,y+180,397,43),S.IsCampaign?"返回标题":"前往第一章 · 断流王城",true))
+                { if(S.IsCampaign) S.ToTitle(); else S.StartCampaign(true); }
+                if(Button(new Rect(x+30,y+236,397,43),S.IsCampaign?"再次挑战本章":"返回标题"))
+                { if(S.IsCampaign) S.StartCampaign(false); else S.ToTitle(); }
+            }
             else
             {
-                if(Button(new Rect(x+30,y+180,397,43),complete?"返回标题":"从检查点重试",true))
-                { if(complete) S.ToTitle(); else S.Retry(); }
-                if(Button(new Rect(x+30,y+236,397,43),complete?"重新体验教学":"返回标题"))
-                { if(complete) S.StartTutorial(false); else S.ToTitle(); }
+                if(Button(new Rect(x+30,y+180,397,43),"从检查点重试",true)) S.Retry();
+                if(Button(new Rect(x+30,y+236,397,43),"返回标题")) S.ToTitle();
             }
         }
         void SettingsPanel()
