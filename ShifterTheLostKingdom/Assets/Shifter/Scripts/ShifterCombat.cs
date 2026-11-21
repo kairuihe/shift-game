@@ -361,10 +361,13 @@ namespace ShifterGame
         const string Gait = "@ground";
         static readonly string[] Steps = { "Walk", "Run", "Backstep", "SideL", "SideR" };
         // Distance between successive contacts of the same foot, measured in rig leg lengths.
-        static readonly float[] Strides = { 1.58f, 3.15f, 2.32f, 1.93f, 1.93f };
+        static readonly float[] Strides = { 1.58f, 3.08f, 2.62f, 1.55f, 1.55f };
+        static readonly float[] Contacts = { .60f, .32f, .36f, .42f, .42f };
         readonly float[] stepRates = new float[5];
         Transform spine;
-        float legLength, phase;
+        ShifterFootPlant leftFoot, rightFoot;
+        float legLength, phase, cadence, contact, gaitBlend, lastStepTime;
+        int stepFrame = -1;
         string upper;
         internal ShifterPose(GameObject model,bool playerControlled=false)
         {
@@ -389,23 +392,20 @@ namespace ShifterGame
             if(animation==null || !clips.TryGetValue(action,out string clip)) return;
             FadeUpper();
             if(!restart && last==clip && animation.IsPlaying(clip)) return;
+            bool leavingGait = last == Gait;
+            if (leavingGait) { leftFoot.Release(); rightFoot.Release(); }
             last=clip;
             if(restart) animation[clip].normalizedTime=0;
-            animation.CrossFade(clip,.07f);
+            animation.CrossFade(clip,leavingGait && action=="Idle" ? .17f : .07f);
         }
         void PrepareSteps()
         {
             if (legLength > 0) return;
-            Transform hip=null, knee=null, ankle=null;
-            foreach (var bone in animation.GetComponentsInChildren<Transform>(true))
-            {
-                if (bone.name == "Spine") spine=bone;
-                else if (bone.name == "ThighL") hip=bone;
-                else if (bone.name == "ShinL") knee=bone;
-                else if (bone.name == "FootL") ankle=bone;
-            }
-            legLength=hip && knee && ankle ? Vector3.Distance(hip.position,knee.position)+
-                Vector3.Distance(knee.position,ankle.position) : .78f;
+            var bones=animation.GetComponentsInChildren<Transform>(true);
+            spine=Array.Find(bones,b=>b.name=="Spine");
+            leftFoot=new ShifterFootPlant(bones,"L");
+            rightFoot=new ShifterFootPlant(bones,"R");
+            legLength=leftFoot.Length>0 ? leftFoot.Length : .78f;
         }
         void FadeUpper()
         {
@@ -413,52 +413,99 @@ namespace ShifterGame
             animation.Blend(upper,0,.09f);
             upper=null;
         }
-        internal void Travel(Vector2 velocity)
+        internal void Travel(Vector2 velocity, float screenSpeed=-1)
         {
             if (animation==null) return;
             FadeUpper();
-            Step(velocity);
+            Step(velocity,screenSpeed);
         }
-        void Step(Vector2 v)
+
+        // Split each half cycle into stance and flight. Shortening stance at high ground
+        // speeds keeps the authored support foot travelling at the actual ground speed
+        // even when the number of footfalls is limited. Both feet retain the same phase.
+        static float SamplePhase(float phase, float authoredContact, float ratio)
+        {
+            if (ratio>=.999f || authoredContact>=.5f) return phase;
+            float half=phase<.5f ? 0 : .5f;
+            float elapsed=phase-half;
+            float stance=authoredContact*ratio;
+            return half+(elapsed<stance ? elapsed/ratio :
+                authoredContact+(elapsed-stance)*(.5f-authoredContact)/(.5f-stance));
+        }
+
+        void Step(Vector2 v, float screenSpeed)
         {
             PrepareSteps();
-            float run = Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.6f,3.3f,v.magnitude));
-            float forward = Mathf.Max(v.y,0);
+            float speed=v.magnitude;
+            if (screenSpeed<0) screenSpeed=speed;
+            float run=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.7f,3.8f,speed));
+            float forward=Mathf.Max(v.y,0);
             stepRates[0]=forward*(1-run);
             stepRates[1]=forward*run;
             stepRates[2]=Mathf.Max(-v.y,0);
             stepRates[3]=Mathf.Max(-v.x,0);
             stepRates[4]=Mathf.Max(v.x,0);
-            float total = 0;
-            int largest = 0;
-            for (int i=0;i<Steps.Length;i++)
+            float nativeRate=0;
+            int largest=0;
+            for (int i=0; i<Steps.Length; ++i)
             {
                 stepRates[i]/=Strides[i]*legLength;
-                total+=stepRates[i];
-                if(stepRates[i]>stepRates[largest]) largest=i;
+                nativeRate+=stepRates[i];
+                if (stepRates[i]>stepRates[largest]) largest=i;
             }
-            if (total<.001f || !clips.TryGetValue(Steps[largest],out var dominant)) return;
-            if(last!=Gait) animation.CrossFade(dominant,.11f);
+            if (nativeRate<.001f || !clips.TryGetValue(Steps[largest],out var dominant)) return;
+            if (last!=Gait)
+            {
+                animation.CrossFade(dominant,.12f);
+                if (stepFrame<0) phase=.09f;
+                else if (Time.time-lastStepTime>.18f)
+                    phase=Mathf.Repeat(Mathf.Round((phase-.09f)*2f)*.5f+.09f,1);
+                gaitBlend=0;
+                leftFoot.Release(); rightFoot.Release();
+            }
             last=Gait;
-            phase=Mathf.Repeat(phase+total*Time.deltaTime,1f);
+            stepFrame=Time.frameCount;
+            lastStepTime=Time.time;
+            // A diagonal changes the proportions of the forward and sidestep poses.
+            // Use resultant speed for the beat; use component rates only to fit the
+            // feet to the ground and not to add extra footfalls on diagonals.
+            float stride=0;
+            for (int i=0;i<Steps.Length;i++) stride+=stepRates[i]/nativeRate*Strides[i]*legLength;
+            float peak=Mathf.Lerp(1.54f,2.18f,Mathf.InverseLerp(1.4f,7.0f,screenSpeed));
+            cadence=Mathf.Min(speed/stride,peak);
+            float ratio=Mathf.Clamp(cadence/nativeRate,.18f,1f);
+            phase=Mathf.Repeat(phase+cadence*Time.deltaTime,1f);
+            gaitBlend=Mathf.MoveTowards(gaitBlend,1,Time.deltaTime/.12f);
+            contact=0;
             for (int i=0;i<Steps.Length;i++)
             {
-                var name=clips[Steps[i]];
-                float weight=stepRates[i]/total;
-                if(weight<.001f && !animation.IsPlaying(name)) continue;
-                animation.Blend(name,weight,.075f);
-                // Advance in distance, including collision response, stair steps and backwards motion.
+                float weight=stepRates[i]/nativeRate;
+                string name=clips[Steps[i]];
+                if (weight<.001f && !animation.IsPlaying(name)) continue;
+                // Smooth the direction change without restarting an unfinished stride.
                 var state=animation[name];
+                float next=Mathf.Lerp(state.enabled?state.weight:0,weight*gaitBlend,
+                    1-Mathf.Exp(-32f*Time.deltaTime));
+                animation.Blend(name,next<.0002f?0:next,0);
                 state.speed=0;
-                state.normalizedTime=phase;
+                state.normalizedTime=SamplePhase(phase,Contacts[i],ratio);
+                contact+=weight*Contacts[i]*(Contacts[i]<.5f?ratio:1);
             }
         }
-        internal void WeaponPose(string action,float position,Vector2 velocity,bool stepping)
+
+        internal void PlantFeet()
+        {
+            if (last!=Gait || stepFrame!=Time.frameCount) return;
+            leftFoot.Apply(phase,contact,gaitBlend);
+            rightFoot.Apply(Mathf.Repeat(phase+.5f,1),contact,gaitBlend);
+        }
+
+        internal void WeaponPose(string action,float position,Vector2 velocity,bool stepping,float screenSpeed=-1)
         {
             if(animation==null || !clips.TryGetValue(action,out var name)) return;
             if(stepping)
             {
-                Step(velocity);
+                Step(velocity,screenSpeed);
                 var alias = name+" · upper";
                 if(animation[alias]==null && spine)
                 {

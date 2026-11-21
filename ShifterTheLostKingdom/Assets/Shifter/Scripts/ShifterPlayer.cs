@@ -442,10 +442,22 @@ namespace ShifterGame
             Vector3 actual = transform.InverseTransformDirection(Body.velocity);
             Vector2 movement = new Vector2(actual.x,actual.z);
             bool stepping = !OnLadder && Body.isGrounded && movement.sqrMagnitude > .05f;
+            float screenSpeed = movement.magnitude;
+            var cam = Camera.main;
+            if (stepping && cam != null)
+            {
+                // MovePlayer equalizes the screen-space speed of the WASD directions.
+                // Use the same metric for cadence, but keep collision-resolved world
+                // travel for foot contact and animation direction.
+                Vector3 ground = new Vector3(Body.velocity.x,0,Body.velocity.z);
+                float depth = Mathf.Clamp(-cam.transform.forward.y,.15f,1);
+                screenSpeed = new Vector2(Vector3.Dot(ground,cam.transform.right),
+                    Vector3.Dot(ground,cam.transform.up)).magnitude / Mathf.Sqrt(depth);
+            }
             if (Time.time < animationUntil)
             {
                 if (releasedAt >= 0)
-                    pose.WeaponPose("Release", (Time.time-releasedAt) * 24f/14f, movement, stepping);
+                    pose.WeaponPose("Release", (Time.time-releasedAt) * 24f/14f, movement, stepping,screenSpeed);
                 return;
             }
             if (OnLadder) { pose.Play("Climb"); return; }
@@ -454,13 +466,15 @@ namespace ShifterGame
             {
                 float held = Time.time-attackStart;
                 if (held < chargeDuration)
-                    pose.WeaponPose("Charge", (held-.25f)/Mathf.Max(.1f,chargeDuration-.25f), movement, stepping);
+                    pose.WeaponPose("Charge", (held-.25f)/Mathf.Max(.1f,chargeDuration-.25f), movement, stepping,screenSpeed);
                 else
-                    pose.WeaponPose("ChargeHold", Mathf.Repeat((held-chargeDuration)*24f/30f,1f), movement, stepping);
+                    pose.WeaponPose("ChargeHold", Mathf.Repeat((held-chargeDuration)*24f/30f,1f), movement, stepping,screenSpeed);
             }
-            else if (stepping) pose.Travel(movement);
+            else if (stepping) pose.Travel(movement,screenSpeed);
             else pose.Play("Idle");
         }
+        void LateUpdate() => poses[Form]?.PlantFeet();
+
         void Animate(string clip,float duration,bool restart=false)
         {
             releasedAt = -1;

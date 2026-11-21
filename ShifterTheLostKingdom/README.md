@@ -1,5 +1,11 @@
 # Shifter: The Lost Kingdom
 
+## 英雄步态（0.6.2）
+
+五位英雄的步行与跑步参考了卡内基梅隆大学动捕库的步态数据，按各自的腿长和武器姿势编排。自由移动时，空手随对侧腿前摆；持械瞄准时，角色可以侧步或后撤，脚掌在承重的一段贴住地面。[CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu/)
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
 ## 五位英雄的模型（0.6.1）
 
 Stone、Halo、Iris、Flora 和 Trace 使用各自贴图包中的网格和原始 UV。每位英雄的颜色图为 2048 × 2048，法线、金属度与光滑度共用一张 512 × 512 表面图。Unity 材质和图片位于 `Assets/Shifter/Art/HeroPaint/`。
