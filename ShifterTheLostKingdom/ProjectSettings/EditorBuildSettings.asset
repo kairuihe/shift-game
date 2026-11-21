@@ -17,5 +17,17 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Shifter/Scenes/BlackCrownObservatory.unity
     guid: 1988d95cef114867896f3e904c3a7fd3
+  - enabled: 1
+    path: Assets/Shifter/Scenes/EmberfallMine.unity
+    guid: f223128052e549518fdccaeb9873ac42
+  - enabled: 1
+    path: Assets/Shifter/Scenes/ThornGlasshouse.unity
+    guid: c91d5a77e29742308acbb40a690bd469
+  - enabled: 1
+    path: Assets/Shifter/Scenes/DrownedArchive.unity
+    guid: 0eeb96a3aa42401cac840845db2ed5ad
+  - enabled: 1
+    path: Assets/Shifter/Scenes/DawnThrone.unity
+    guid: d3bf90a69cc147bbb03b6a9ab349bd18
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

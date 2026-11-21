@@ -243,7 +243,7 @@ namespace ShifterGame
                 var foe=hit.collider.GetComponentInParent<ShifterEnemy>();
                 var victim=hit.collider.GetComponentInParent<ShifterPlayer>();
                 if (kind==ShifterShot.Bolt && foe!=null && foe.Alive)
-                { foe.Hit(damage,Vector3.zero,attackingForm:1,incoming:heading,contact:hit.point); if (power>0 && player!=null) player.NovaBonus(); }
+                { bool hitFoe=foe.Hit(damage,Vector3.zero,attackingForm:1,incoming:heading,contact:hit.point); if (hitFoe && power>0 && player!=null) player.NovaBonus(); }
                 if (kind==ShifterShot.Arrow && victim!=null) victim.TakeDamage(damage,heading,hit.point);
                 if(foe==null && victim==null) ShifterInk.InScene()?.Deflect(hit.point,hit.normal,1);
             }

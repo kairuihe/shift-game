@@ -34,11 +34,7 @@ namespace ShifterGame
             => Spawn(feet,archer ? EnemyRole.Archer : EnemyRole.Guard,parent);
 
         public static ShifterEnemy Spawn(Vector3 feet,EnemyRole role,Transform parent)
-        {
-            var go=new GameObject(RoleName(role));
-            go.transform.SetParent(parent,true);go.transform.position=feet;
-            var enemy=go.AddComponent<ShifterEnemy>();enemy.Setup(role);return enemy;
-        }
+            => Spawn(feet,role,parent,EncounterWard(parent?parent.gameObject.scene.name:"",role,feet));
         public static ShifterEnemy SpawnWarden(Vector3 feet, Transform parent)
             => Spawn(feet,EnemyRole.Warden,parent);
 
@@ -79,7 +75,11 @@ namespace ShifterGame
             Vector3 flat=Vector3.ProjectOnPlane(toward,Vector3.up);
             float distance=flat.magnitude;
             bool sees=distance <= (IsRanged?11.5f:8.5f) && Mathf.Abs(toward.y)<5 && LineOfSight(player.transform.position+Vector3.up*.94f);
-            if(sees) rememberUntil=Time.time+2;
+            if(sees)
+            {
+                if(!Alerted && Session.IsCampaign) CallSquad();
+                rememberUntil=Time.time+2;
+            }
             Alerted=sees || (Time.time<rememberUntil && distance<13);
             bool immobilized=Time.time<frozenUntil || Time.time<stunUntil;
             float moveScale=Time.time<slowUntil?.70f:1f;
@@ -104,12 +104,16 @@ namespace ShifterGame
             {
                 Vector3 facing=flat.sqrMagnitude<.005f?transform.forward:flat.normalized;
                 transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(facing),300*dt);
-                if(Time.time>=recoverUntil && sees && (IsRanged || (distance<=guardReach && Mathf.Abs(toward.y)<1.5f)) && CanCoordinateAttack())
+                bool screened=Session.IsCampaign && Archer && AllyInLane(facing,distance);
+                if(!screened && Time.time>=recoverUntil && sees && (IsRanged || (distance<=guardReach && Mathf.Abs(toward.y)<1.5f)) && CanCoordinateAttack())
                     BeginAttack(facing);
                 else if(!IsRanged && distance>1.45f && Time.time>recoverUntil-.4f && Time.time>=rootUntil)
                 {
-                    if(SafeFloor(facing)) motion=facing*guardSpeed*moveScale;
+                    Vector3 approach=Session.IsCampaign?ApproachLane(facing,distance):facing;
+                    if(SafeFloor(approach))motion=approach*guardSpeed*moveScale;
                 }
+                else if(Session.IsCampaign && IsRanged && Time.time>=rootUntil)
+                    motion=RangedFootwork(facing,distance,screened)*moveScale;
                 else if(IsRanged && distance<(Role==EnemyRole.Sapper?4.5f:2.8f) && Time.time>=rootUntil)
                 {
                     Vector3 step=-facing;
@@ -153,6 +157,7 @@ namespace ShifterGame
             warning.enabled=true;
             pose?.Play("Charge",true);
             Session.Cue("warn",transform.position);DrawIntent();
+            if(Session.IsCampaign)ShifterInk.InScene()?.EnemyTell(Role,Chest+Vector3.up*.16f,attackDir,false);
         }
         void DrawIntent()
         {
@@ -173,6 +178,12 @@ namespace ShifterGame
             warning.enabled=false;
             pose?.Play("Attack",true);damageFeedback=Time.time+.4f;
             recoverUntil=Time.time+(Archer?2.5f:1.25f);
+            if(Session.IsCampaign)
+            {
+                ShifterInk.InScene()?.EnemyTell(Role,Chest,attackDir,true);
+                if(Archer)recoverUntil=Time.time+2.12f;
+                else if(Role==EnemyRole.Warden && Health<Maximum*.55f)recoverUntil=Time.time+.93f;
+            }
             if(ReleaseTacticalAttack()) return;
             if(Archer)
             {
@@ -191,10 +202,13 @@ namespace ShifterGame
             }
         }
         void CancelWindup() { windup=0;if(warning!=null) warning.enabled=false; }
-        public void Hit(float damage,Vector3 push,float freeze=0,float slow=0,float root=0,float stun=0,
+        public bool Hit(float damage,Vector3 push,float freeze=0,float slow=0,float root=0,float stun=0,
             int attackingForm=-1,Vector3 incoming=default,Vector3? contact=null,bool skill=false,bool heavy=false)
         {
-            if(!Alive || damage<=0) return;
+            if(!Alive || damage<=0) return false;
+            Vector3 impactDir=incoming.sqrMagnitude>.0001f?incoming.normalized:transform.forward;
+            if(WardLeft>0) return StrikeWard(damage,attackingForm,impactDir,contact??(Chest-impactDir*.35f),heavy,skill);
+            if(Time.time<wardOpenedUntil)damage*=1.2f;
             damage=GuardDamage(damage,attackingForm,incoming,heavy,skill);
             Health=Mathf.Max(0,Health-damage);
             if(attackingForm>=0)
@@ -210,11 +224,12 @@ namespace ShifterGame
                 statusRing.enabled=false;healthFront.enabled=false;healthBack.enabled=false;
                 pose?.Play("Down",true);Session?.Cue("down",Chest);
                 StartCoroutine(FadeOut());
-                return;
+                return true;
             }
             rememberUntil=Time.time+3;knockback=push;
             Control(freeze,slow,root,stun);
             if(windup<=0) { pose?.Play("Hurt",true);damageFeedback=Time.time+.14f; }
+            return true;
         }
         System.Collections.IEnumerator FadeOut()
         {
@@ -223,7 +238,7 @@ namespace ShifterGame
         }
         public void Control(float freeze,float slow,float root,float stun=0)
         {
-            if(!Alive) return;
+            if(!Alive || WardLeft>0) return;
             if(freeze>0 && Time.time>=freezeResist)
             {
                 frozenUntil=Time.time+freeze;freezeResist=frozenUntil+1;
@@ -245,15 +260,15 @@ namespace ShifterGame
                 ShifterCombat.Tint(statusRing,Frozen?ShifterPlayer.Colors[2]:Time.time<rootUntil?ShifterPlayer.Colors[3]:ShifterPlayer.Colors[0]);
                 ShifterCombat.Circle(statusRing,transform.position+Vector3.up*.14f,.53f);
             }
-            bool show=Health<Maximum || Winding;
+            bool show=Health<Maximum || Winding || (WardLeft>0 && WardLeft<WardMaximum);
             healthBack.enabled=show;healthFront.enabled=show;
             var cam=Camera.main;if(!show || cam==null) return;
-            Vector3 center=transform.position+Vector3.up*2.22f;
+            Vector3 center=transform.position+Vector3.up*(WardLeft>0?(Role==EnemyRole.Warden?2.25f:1.95f):2.22f);
             Vector3 start=center-cam.transform.right*.42f,end=center+cam.transform.right*.42f;
             healthBack.positionCount=healthFront.positionCount=2;
             healthBack.SetPosition(0,start);healthBack.SetPosition(1,end);
             Vector3 bias=-cam.transform.forward*.035f;
-            healthFront.SetPosition(0,start+bias);healthFront.SetPosition(1,Vector3.Lerp(start,end,Health/Maximum)+bias);
+            healthFront.SetPosition(0,start+bias);healthFront.SetPosition(1,Vector3.Lerp(start,end,WardLeft>0?WardLeft/WardMaximum:Health/Maximum)+bias);
         }
     }
 }

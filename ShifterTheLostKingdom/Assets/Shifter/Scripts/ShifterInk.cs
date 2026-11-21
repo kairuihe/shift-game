@@ -4,11 +4,11 @@ using UnityEngine.Rendering;
 
 namespace ShifterGame
 {
-    // All combat prints in one draw call. Atlas regions are the twelve original
+    // Two ink plates batch the painted and heraldic effects. Atlas regions are the twelve original
     // illustrations, followed by individual pieces taken from those paintings.
-    public sealed class ShifterInk : MonoBehaviour
+    public sealed partial class ShifterInk : MonoBehaviour
     {
-        enum Art { Stone, Halo, Ice, Bramble, Shadow, Dust, SteelSweep, HammerSweep, Comet, Seed, Blade, Leaf, Flint, IceChip }
+        enum Art { Stone, Halo, Ice, Bramble, Shadow, Dust, SteelSweep, HammerSweep, Comet, Seed, Blade, Leaf, Flint, IceChip, EmberSeal, OreSeal, UmbralSeal, WardMantle, HammerBreak, SunLance, FrostBlade, BriarHook, ShadeRibbon, SpearRush, ClayBreak, WarArrow }
         static readonly Rect[] regions = {
             Region(2,11,353,342), Region(360,0,358,360), Region(725,12,353,343), Region(1083,4,357,353),
             Region(1,376,351,337), Region(362,373,348,339), Region(716,398,364,285), Region(1085,372,360,339),
@@ -40,6 +40,7 @@ namespace ShifterGame
         readonly List<Vector3> pages=new List<Vector3>(4*capacity);
         readonly List<Color32> colors=new List<Color32>(4*capacity);
         readonly List<int> indices=new List<int>(6*capacity);
+        readonly List<int> heraldryIndices=new List<int>(6*capacity);
         Mesh sheet;
         MeshRenderer inkRenderer;
         Camera view;
@@ -64,7 +65,7 @@ namespace ShifterGame
             sheet.MarkDynamic();
             GetComponent<MeshFilter>().sharedMesh=sheet;
             inkRenderer=GetComponent<MeshRenderer>();
-            inkRenderer.sharedMaterial=Resources.Load<Material>("Shifter/Effects/CombatPrint");
+            inkRenderer.sharedMaterials=new[]{Resources.Load<Material>("Shifter/Effects/CombatPrint"),Resources.Load<Material>("Shifter/Effects/HeraldicPrint")};
             inkRenderer.shadowCastingMode=ShadowCastingMode.Off;
             inkRenderer.receiveShadows=false;
             inkRenderer.lightProbeUsage=LightProbeUsage.Off;
@@ -94,6 +95,7 @@ namespace ShifterGame
             var struckSide=Vector3.ProjectOnPlane(-dir,towardsEye).normalized;
             // Keep the impression on the struck side and in front of the armour, above floor telegraphs.
             var point=at+towardsEye*.47f+struckSide*.13f+(view?view.transform.up:Vector3.up)*.09f;
+            PrintWeaponContact(form,point,dir,heavy);
             if(form==0) Print(Art.Dust,at,.32f,1.08f*k,.45f,motion:dir*.42f+Vector3.up*.55f,spin:24,tint:dust);
             if(form==1) Print(Art.Halo,point,.45f,1.7f*k,.25f,roll:32,spin:130,tint:new Color(1,.8f,.52f,.55f));
             var sideways=Vector3.Cross(Vector3.up,dir);
@@ -122,6 +124,7 @@ namespace ShifterGame
 
         internal void Release(int form,Vector3 socket,Vector3 direction,bool charged)
         {
+            Print(weapons[form],socket+direction*.18f,.45f,charged?1.38f:.87f,.19f,direction,motion:direction*2f,aspect:.78f);
             if(form==1)
                 Print(Art.Halo,socket,charged?.61f:.27f,charged?.96f:.53f,.16f,spin:140);
             else if(form==4)
@@ -152,6 +155,8 @@ namespace ShifterGame
             Print(hammer?Art.HammerSweep:Art.SteelSweep,feet+dir*radius*.58f+Vector3.up*.95f,
                 length*.72f,length,hammer?.21f:.16f,side,motion:side*1.4f,roll:hammer?20:-12,
                 tint:hostile?new Color(1,.56f,.37f,.88f):Color.white,aspect:hammer?.48f:.42f);
+            if(!hostile) Print(hammer?Art.HammerBreak:Art.FrostBlade,feet+dir*(radius*.64f)+Vector3.up*.85f,
+                .72f,charged?1.95f:1.30f,.18f,side,motion:dir*.95f,roll:hammer?-17:15);
             if(charged && !hammer) Print(Art.SteelSweep,feet+dir*radius*.57f+Vector3.up*.65f,length*.77f,length*1.15f,
                 .22f,side,motion:dir*1.65f,roll:-22,tint:new Color(.52f,.88f,1,.8f),aspect:.48f);
         }
@@ -195,6 +200,7 @@ namespace ShifterGame
         internal void Charge(int form,Vector3 socket,float strength,bool full)
         {
             Art bit=chips[form];
+            if(full) Print(weapons[form],socket,.40f,1.06f,.27f,roll:20,spin:-34);
             if(full)
             {
                 Print(Art.Halo,socket,.38f,.75f,.19f,tint:ShifterPlayer.Colors[form]);
@@ -207,7 +213,7 @@ namespace ShifterGame
 
         internal void Missile(ShifterShot type,Transform owner,Vector3 direction,float power)
         {
-            Art art=type==ShifterShot.Blade?Art.Blade:type==ShifterShot.Seed?Art.Seed:Art.Comet;
+            Art art=type==ShifterShot.Arrow?Art.WarArrow:type==ShifterShot.Blade?Art.Blade:type==ShifterShot.Seed?Art.Seed:Art.Comet;
             float w=type==ShifterShot.Blade?.86f:type==ShifterShot.Nova?1.20f:type==ShifterShot.Seed?.61f:.80f;
             if(type==ShifterShot.Nova || type==ShifterShot.Seed || type==ShifterShot.Blade) w*=1+.2f*Mathf.Clamp01(power);
             float spin=type==ShifterShot.Blade?885:type==ShifterShot.Seed?205:0;
@@ -243,9 +249,10 @@ namespace ShifterGame
 
         void LateUpdate()
         {
-            if(!view || marks.Count==0 && !inkRenderer.enabled) return;
-            vertices.Clear();uvs.Clear();pages.Clear();colors.Clear();indices.Clear();
+            if(!view) return;
+            vertices.Clear();uvs.Clear();pages.Clear();colors.Clear();indices.Clear();heraldryIndices.Clear();
             float now=Time.time;
+            DrawLiveWards(now);
             for(int i=0;i<marks.Count;)
             {
                 var p=marks[i];
@@ -254,11 +261,13 @@ namespace ShifterGame
                 if(age>=0) Draw(p,age);
                 i++;
             }
+            if(vertices.Count==0 && !inkRenderer.enabled)return;
             sheet.Clear(false);
             inkRenderer.enabled=vertices.Count!=0;
             if(vertices.Count==0) return;
             sheet.SetVertices(vertices);sheet.SetColors(colors);sheet.SetUVs(0,uvs);sheet.SetUVs(1,pages);
-            sheet.SetTriangles(indices,0,true);
+            sheet.subMeshCount=2;
+            sheet.SetTriangles(indices,0,false);sheet.SetTriangles(heraldryIndices,1,false);sheet.RecalculateBounds();
         }
 
         void Draw(Mark p,float age)
@@ -278,7 +287,8 @@ namespace ShifterGame
             var y=(up*c-right*s)*(.5f*size*p.aspect);
             var tint=p.tint;
             tint.a*=p.attached?1f:1f-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.43f,1,u));
-            Rect r=regions[(int)p.art];
+            int cell=(int)p.art-(int)Art.EmberSeal;
+            Rect r=cell<0 ? regions[(int)p.art] : new Rect((cell%4)/4f,1f-(cell/4+1)/3f,.25f,1f/3f);
             int j=vertices.Count;
             // The level root can be moved in the editor without offsetting world-space hit points.
             vertices.Add(transform.InverseTransformPoint(point-x-y));vertices.Add(transform.InverseTransformPoint(point+x-y));
@@ -289,7 +299,8 @@ namespace ShifterGame
             pages.Add(new Vector3(0,0,keyline));pages.Add(new Vector3(1,0,keyline));
             pages.Add(new Vector3(1,1,keyline));pages.Add(new Vector3(0,1,keyline));
             for(int k=0;k<4;k++) colors.Add(tint);
-            indices.Add(j);indices.Add(j+2);indices.Add(j+1);indices.Add(j);indices.Add(j+3);indices.Add(j+2);
+            var triangles=cell<0 ? indices : heraldryIndices;
+            triangles.Add(j);triangles.Add(j+2);triangles.Add(j+1);triangles.Add(j);triangles.Add(j+3);triangles.Add(j+2);
         }
     }
 }

@@ -349,7 +349,16 @@ namespace ShifterGame
             ReadyAt[Form] = Time.time + cooldown[Form];
             switch(Form)
             {
-                case 1: lightUntil=Time.time+10; break;
+                case 1:
+                    lightUntil=Time.time+10;
+                    foreach(var foe in ShifterEnemy.Active)
+                    {
+                        if(!foe.Alive || foe.Ward!=EnemyWard.Umbral || foe.WardLeft<=0)continue;
+                        Vector3 delta=foe.Chest-Launch;
+                        if(delta.magnitude<=4.8f && ShifterCombat.StaticReach(Launch,delta.normalized,delta.magnitude)>=delta.magnitude-.1f)
+                            foe.Hit(22,Vector3.zero,attackingForm:1,incoming:delta,skill:true);
+                    }
+                    break;
                 case 2:
                     float length = ShifterCombat.StaticReach(Launch,Aim,5);
                     ShifterInk.InScene()?.FrostJet(Launch,Launch+Aim*length);

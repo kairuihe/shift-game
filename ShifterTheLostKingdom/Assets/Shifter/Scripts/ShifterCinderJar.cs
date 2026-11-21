@@ -77,7 +77,7 @@ namespace ShifterGame
                     p.TakeDamage(damage,radial.normalized);
             }
             ShifterCombat.Flash(transform.parent,landing,radius,new Color(1,.42f,.12f),.31f);
-            ShifterInk.InScene()?.Contact(0,landing+Vector3.up*.22f,Vector3.up,true);
+            ShifterInk.InScene()?.FlaskBurst(landing);
             game.Cue("impact-rock",landing);
             Destroy(gameObject);
         }

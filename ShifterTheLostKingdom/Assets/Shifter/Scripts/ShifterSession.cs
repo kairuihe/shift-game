@@ -5,19 +5,21 @@ using UnityEngine.InputSystem;
 
 namespace ShifterGame
 {
-    public enum ScreenState { Title, Playing, Wheel, Pause, Settings, Defeat, Complete, Chapters }
+    public enum ScreenState { Title, Playing, Wheel, Pause, Settings, Defeat, Complete, Chapters, Prologue }
 
     [Serializable]
     public class WorkshopSave
     {
-        public int version = 3;
+        public int version = 4;
+        public int aftermath;
+        public bool prologueRead;
         public int mechanisms;
         public int flags;
         public int form;
         public float[] health;
         public float[] cooldown;
         public bool completed;
-        public bool Valid => ((version == 1 && flags < 64) || ((version == 2 || version == 3) && flags < 8192))
+        public bool Valid => ((version == 1 && flags < 64) || ((version >= 2 && version <= 4) && flags < 8192))
             && form >= 0 && form < 5 && flags >= 0
             && health != null && health.Length == 5 && cooldown != null && cooldown.Length == 5;
     }
@@ -37,9 +39,11 @@ namespace ShifterGame
         public static float Master = 0.82f, Effects = 0.85f, Music = 0.38f;
         public const string TutorialScene = "EmberWorkshop";
         public const string CampaignScene = "CrownAqueduct";
-        public static readonly string[] ChapterScenes = { TutorialScene, CampaignScene, "MistHarbor", "BlackCrownObservatory" };
-        public static readonly string[] ChapterNames = { "余烬修复所", "断流王城", "雾港钟楼", "黑冠天文台" };
-        static readonly string[] SaveKeys = { SaveKey, CampaignKey, "shifter.mist-harbor.v1", "shifter.black-crown.v1" };
+        public static readonly string[] ChapterScenes = { TutorialScene, CampaignScene, "MistHarbor", "BlackCrownObservatory", "EmberfallMine", "ThornGlasshouse", "DrownedArchive", "DawnThrone" };
+        public static readonly string[] ChapterNames = { "余烬修复所", "断流王城", "雾港钟楼", "黑冠天文台", "烬炉矿城", "荆棘温室", "潮下档案馆", "黎明王座" };
+        static readonly string[] SaveKeys = { SaveKey, CampaignKey, "shifter.mist-harbor.v1", "shifter.black-crown.v1", "shifter.emberfall-mine.v1", "shifter.thorn-glasshouse.v1", "shifter.drowned-archive.v1", "shifter.dawn-throne.v1" };
+        public static int LastChapter => ChapterScenes.Length-1;
+        bool prologueRead, revisitingPrologue;
         public int Chapter => Mathf.Max(0, Array.IndexOf(ChapterScenes, gameObject.scene.name));
         public bool IsCampaign => Chapter != 0;
         public int UnlockedChapter { get; private set; } = 1;
@@ -93,8 +97,8 @@ namespace ShifterGame
                 else
                 {
                     CanContinue = ReadSave(0) != null;
-                    UnlockedChapter = Mathf.Clamp(PlayerPrefs.GetInt("shifter.story.unlocked",1),1,3);
-                    for (int i=1;i<3;i++)
+                    UnlockedChapter = Mathf.Clamp(PlayerPrefs.GetInt("shifter.story.unlocked",1),1,LastChapter);
+                    for (int i=1;i<LastChapter;i++)
                         if (ReadSave(i)?.completed == true) UnlockedChapter = Mathf.Max(UnlockedChapter,i+1);
                     ContinueChapter = Mathf.Clamp(PlayerPrefs.GetInt("shifter.story.current",UnlockedChapter),1,UnlockedChapter);
                     if (ReadSave(ContinueChapter)?.completed == true && ContinueChapter<UnlockedChapter) ContinueChapter++;
@@ -130,9 +134,26 @@ namespace ShifterGame
                     Player.ReadyAt[i] = Time.time + (arrival == Arrival.Retry ? 0 : saved.cooldown[i]);
                 }
             }
+            if(Chapter>=1 && Chapter<=3 && saved!=null && saved.aftermath!=0)
+                Level.RestoreAnnex(saved.aftermath);
+            prologueRead=saved!=null && saved.prologueRead;
             MoveCamera(true);
+            SetScreen(IsCampaign && !prologueRead ? ScreenState.Prologue : ScreenState.Playing);
+            if (saved==null) Save(false);
+        }
+
+        public void ReadPrologueAgain()
+        {
+            revisitingPrologue=true;
+            SetScreen(ScreenState.Prologue);
+        }
+        public void LeavePrologue()
+        {
+            if(ScreenMode!=ScreenState.Prologue)return;
+            if(revisitingPrologue){revisitingPrologue=false;SetScreen(ScreenState.Pause);return;}
+            prologueRead=true;
             SetScreen(ScreenState.Playing);
-            if (arrival == Arrival.New) Save(false);
+            Save(false);
         }
 
         public void StartTutorial(bool resume) => Reload(TutorialScene, resume ? Arrival.Continue : Arrival.New);
@@ -145,7 +166,7 @@ namespace ShifterGame
         }
         public void AdvanceChapter()
         {
-            if (Chapter<3) StartChapter(Chapter+1,true);
+            if (Chapter<LastChapter) StartChapter(Chapter+1,true);
             else ToTitle();
         }
         public void Retry() => Reload(gameObject.scene.name, Arrival.Retry);
@@ -189,11 +210,18 @@ namespace ShifterGame
         public void Finish()
         {
             if (!Playing) return;
+            if(Chapter>=1 && Chapter<=3 && !Level.AnnexActive)
+            {
+                Level.RestoreAnnex(1);
+                MoveCamera(true);
+                Checkpoint();
+                return;
+            }
             if (IsCampaign)
             {
-                int unlocked=Mathf.Max(PlayerPrefs.GetInt("shifter.story.unlocked",1),Mathf.Min(3,Chapter+1));
+                int unlocked=Mathf.Max(PlayerPrefs.GetInt("shifter.story.unlocked",1),Mathf.Min(LastChapter,Chapter+1));
                 PlayerPrefs.SetInt("shifter.story.unlocked",unlocked);
-                PlayerPrefs.SetInt("shifter.story.current",Mathf.Min(3,Chapter+1));
+                PlayerPrefs.SetInt("shifter.story.current",Mathf.Min(LastChapter,Chapter+1));
             }
             Save(true);
             Cue("finish", Player.transform.position);
@@ -201,11 +229,13 @@ namespace ShifterGame
         }
         public void Checkpoint() { if (Player) { Save(false); if (!IsCampaign) Notice("检查点已保存"); } }
         public void Notice(string message) { Message = message; MessageUntil = Time.unscaledTime + 2.8f; }
+        public void Narrate(string words) { Message=words; MessageUntil=Time.unscaledTime+7f; }
         public void Cue(string key, Vector3 pos) { if (sound) sound.Cue(key, pos); }
         void Save(bool complete)
         {
             var data = new WorkshopSave
             {
+                aftermath=Level.AnnexSave, prologueRead=prologueRead,
                 mechanisms = Chapter==1 ? Level.CrownDialSave : Chapter>1 ? Level.SequelMechanismSave : 0,
                 flags = Level.SaveFlags, form = Player.Form, completed = complete,
                 health = (float[])Player.Health.Clone(), cooldown = new float[5]
@@ -221,7 +251,7 @@ namespace ShifterGame
             try
             {
                 var data = JsonUtility.FromJson<WorkshopSave>(PlayerPrefs.GetString(key));
-                return data != null && data.Valid && (chapter==0 || data.flags < (chapter==1 ? 1024 : 128)) ? data : null;
+                return data != null && data.Valid && (chapter==0 || data.flags < (chapter==1 ? 1024 : chapter<=3 ? 128 : 256)) ? data : null;
             }
             catch (ArgumentException) { return null; }
         }
@@ -238,6 +268,7 @@ namespace ShifterGame
         {
             var k = Keyboard.current;
             if (k == null) return;
+            if(ScreenMode==ScreenState.Prologue && (k.enterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame || k.escapeKey.wasPressedThisFrame)){LeavePrologue();return;}
             if (ScreenMode == ScreenState.Title && k.enterKey.wasPressedThisFrame) { StartChapter(ContinueChapter,CanContinueCampaign); return; }
             if (ScreenMode==ScreenState.Chapters && k.escapeKey.wasPressedThisFrame) { CloseChapters(); return; }
             if (ScreenMode == ScreenState.Wheel)
@@ -271,7 +302,7 @@ namespace ShifterGame
             float targetHeight = supportedHeight * .48f;
             cameraGroundHeight = snap ? targetHeight : Mathf.Lerp(cameraGroundHeight, targetHeight, 1f - Mathf.Exp(-9f * Time.deltaTime));
             focus.y = cameraGroundHeight;
-            float reveal = Level.LandmarkFraming(focus.z);
+            float reveal = Level.AnnexActive ? 0f : Level.LandmarkFraming(focus.z);
             landmarkFraming = snap ? reveal : Mathf.Lerp(landmarkFraming, reveal, 1f - Mathf.Exp(-4f * Time.deltaTime));
             focus.x *= 1f - .62f * landmarkFraming;
             focus += new Vector3(0f,3.8f,6.7f) * landmarkFraming;

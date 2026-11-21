@@ -9,13 +9,13 @@ namespace ShifterGame
         const int OuterSecure=1, FirstSeal=2, SpanDown=4, InnerSecure=8, SecondSeal=16, DuelWon=32, ExitTaken=64;
         bool Port => gameObject.scene.name=="MistHarbor";
         public bool IsSequel => Port || gameObject.scene.name=="BlackCrownObservatory";
-        public float LandmarkFraming(float playerZ) => IsSequel && Set(DuelWon)
+        public float LandmarkFraming(float playerZ) => IsLegacy ? (Set(64)?Mathf.SmoothStep(0,1,Mathf.InverseLerp(64,72,playerZ)):0) : IsSequel && Set(DuelWon)
             ? Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(48f,55.5f,playerZ)) : 0f;
-        public string StoryArea => !IsSequel ? CampaignArea : Port
+        public string StoryArea => IsLegacy ? LegacyArea : !IsSequel ? CampaignArea : Port
             ? (Set(SecondSeal) ? "海钟内庭" : Set(SpanDown) ? "摆锤工坊" : "领港码头")
             : (Set(SecondSeal) ? "王冠穹顶" : Set(SpanDown) ? "蚀相回廊" : "折光台");
-        public ShifterEnemy StoryBoss => IsSequel ? coastBoss : CrownWarden;
-        public string StoryBossName => !IsSequel ? "守闸人" : Port ? "守钟司铎" : "黑冠执政官";
+        public ShifterEnemy StoryBoss => IsLegacy ? legacyBoss : IsSequel ? coastBoss : CrownWarden;
+        public string StoryBossName => IsLegacy ? LegacyBossName : !IsSequel ? "守闸人" : Port ? "守钟司铎" : "黑冠执政官";
         Vector3 SequelArrival => new Vector3(0,.1f,-10);
         Vector3 SequelCheckpoint => Set(DuelWon) ? new Vector3(0,.1f,55) :
             Set(SecondSeal) && Set(InnerSecure) ? new Vector3(0,.1f,41) :
@@ -93,11 +93,12 @@ namespace ShifterGame
             if(!Set(OuterSecure)) CoastEncounter(0);
         }
 
-        public int SequelMechanismSave => 1024 | (hasLight?1:0) | (turned[0]?2:0) | (turned[1]?4:0) |
+        public int SequelMechanismSave => IsLegacy ? LegacyMechanismSave : 1024 | (hasLight?1:0) | (turned[0]?2:0) | (turned[1]?4:0) |
             (turned[2]?8:0) | (dial[0]<<4) | (dial[1]<<6) | (melody<<8);
 
         public void RestoreSequelMechanisms(int bits)
         {
+            if(IsLegacy){RestoreLegacyMechanisms(bits);return;}
             if(!IsSequel || (bits & 1024)==0)return;
             if(!Set(FirstSeal))
             {
