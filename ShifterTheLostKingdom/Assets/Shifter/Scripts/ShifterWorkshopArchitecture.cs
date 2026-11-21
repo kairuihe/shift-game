@@ -5,38 +5,38 @@ namespace ShifterGame
     public sealed partial class ShifterLevel
     {
         Material stoneA,stoneB,stoneC,foundation,cut,edge,brass,gold,ember,water,foam,deep,
-            copper,leaf,leafLight,ink,oxide,banner,ivory,distant,window,eddy,quay;
+            copper,leaf,leafLight,ink,oxide,banner,ivory,distant,window,eddy,quay,joint;
         ShifterMasonry masonry;
         Transform shell, collision;
         Material Colour(string label,string html,float glow=0,float metal=0)
         {
             ColorUtility.TryParseHtmlString("#"+html,out Color tint);
             var shader=Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var mat=new Material(shader){name=label,color=tint};
+            var mat=new Material(shader){name=label};
+            WorkshopSurface.Apply(mat);
             if(mat.HasProperty("_BaseColor"))mat.SetColor("_BaseColor",tint);
             if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",metal);
             if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",metal>.05f?.42f:.16f);
             if(glow>0 && mat.HasProperty("_EmissionColor"))
             { mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",tint*glow); }
-            WorkshopSurface.Apply(mat);
             owned.Add(mat);return mat;
         }
         void Palette()
         {
             if(stoneA)return;
-            stoneA=Colour("Paving · blue shale","536366");stoneB=Colour("Paving · weathered limestone","647376");
-            stoneC=Colour("Paving · ash","59686C");foundation=Colour("Masonry · cut basalt","293B41");
-            cut=Colour("Edges · bluestone","758685");edge=Colour("Capstones · damp limestone","97A29A");
-            brass=Colour("Brass · aged","A97839",0,.25f);gold=Colour("Brass · burnished","E8AF55",.15f,.28f);
-            ember=Colour("Signal · amber","FFAC41",1.2f);water=Colour("Water · deep jade","205866",.13f,.16f);
-            foam=Colour("Water · glint","68BFC0",.33f,.2f);deep=Colour("Water · current","397B80",.08f,.2f);
-            copper=Colour("Iron · umber","695144",0,.2f);leaf=Colour("Vine · ivy","39705B");
-            leafLight=Colour("Vine · unfurling","8FB55E",.16f);ink=Colour("Iron · midnight","28373B");
-            oxide=Colour("Copper · verdigris","397977",0,.18f);banner=Colour("Cloth · madder","984F3E");
-            ivory=Colour("Inlay · pale chalk","D6CBA4");distant=Colour("Silhouette · citadel","364B50");
+            stoneA=Colour("Paving · blue shale","D9C59E");stoneB=Colour("Paving · weathered limestone","E1CFAB");
+            stoneC=Colour("Paving · ash","D2BF9C");foundation=Colour("Masonry · cut basalt","627178");
+            cut=Colour("Edges · bluestone","B6AC96");edge=Colour("Capstones · damp limestone","EFDCB1");
+            brass=Colour("Brass · aged","B48448",0,.25f);gold=Colour("Brass · burnished","E9AF54",.15f,.28f);
+            ember=Colour("Signal · amber","FFB949",1.2f);water=Colour("Water · deep jade","4F9D9C",.13f,.16f);
+            foam=Colour("Water · glint","BBDACC",.33f,.2f);deep=Colour("Water · current","78ADB0",.08f,.2f);
+            copper=Colour("Iron · umber","9B654D",0,.2f);leaf=Colour("Vine · ivy","557751");
+            leafLight=Colour("Vine · unfurling","ACC466",.16f);ink=Colour("Iron · midnight","384450");
+            oxide=Colour("Copper · verdigris","5D9790",0,.18f);banner=Colour("Cloth · madder","BC624E");
+            ivory=Colour("Inlay · pale chalk","F1DBAC");distant=Colour("Silhouette · citadel","71878B");
             window=Colour("Window · sundown","E39954",.5f);
-            eddy=Colour("Water · shaded eddies","286371",.1f,.16f);
-            quay=Colour("Masonry · tidal stone","486368");
+            eddy=Colour("Water · shaded eddies","437D84",.1f,.16f);
+            quay=Colour("Masonry · tidal stone","748383");joint=Colour("Paving · sandstone joints","AE9C83");
         }
         static Transform Node(string n,Transform parent)
         {
@@ -79,20 +79,42 @@ namespace ShifterGame
             masonry.Box(foundation,cx,top-.61f,cz,w,1.05f,d);
             masonry.Box(cut,cx,top-.18f,cz,w+.05f,.14f,d+.045f);
             AddCollider(collision,name,new Vector3(cx,top-.55f,cz),new Vector3(w,1.1f,d));
-            int rows=Mathf.CeilToInt(d/1.47f);float row=d/rows;
-            for(int z=0;z<rows;z++)
+            masonry.Box(joint,cx,top-.070f,cz,w,.10f,d);
+            int rows=Mathf.Max(1,Mathf.RoundToInt(d/2.45f));
+            float rowDepth=d/rows;
+            int start=Mathf.RoundToInt(zmin*10);
+            for(int row=0;row<rows;row++)
             {
                 float x=xmin;
-                for(int k=0;x<xmax-.001f;k++)
+                for(int k=0;x<xmax-.01f;k++)
                 {
-                    float proposed=(k==0 && (z%2==1))?1.16f:2.32f;
-                    float len=Mathf.Min(proposed,xmax-x);
-                    int shade=(z*13+k*7+z*k)%13;
-                    masonry.Box(shade<4?stoneB:shade<7?stoneC:stoneA,x+len*.5f,top-.058f,zmin+(z+.5f)*row,
-                        Mathf.Max(.02f,len-.035f),.115f,row-.034f);
-                    x+=len;
+                    int pattern=Mathf.Abs(start+row*19+k*13);
+                    float span=k==0 && row%2==1 ? 1.77f : 3.72f+(pattern%4)*.23f;
+                    float right=x+Mathf.Min(span,xmax-x);
+                    if(xmax-right<.77f)right=xmax;
+                    var shade=pattern%9==0?stoneB:pattern%8==1?stoneC:stoneA;
+                    Paver(shade,x+.011f,right-.011f,zmin+row*rowDepth+.014f,
+                        zmin+(row+1)*rowDepth-.014f,top,pattern);
+                    x=right;
                 }
             }
+        }
+        void Paver(Material material,float left,float right,float near,float far,float y,int pattern)
+        {
+            float chip=pattern%5==1 ? .16f+(pattern%3)*.06f : .026f;
+            Vector3 a=new Vector3(left,y,near+chip);
+            Vector3 b=new Vector3(left,y,far);
+            Vector3 c=new Vector3(right,y,far);
+            Vector3 d=new Vector3(right,y,near);
+            Vector3 e=new Vector3(left+chip*1.6f,y,near);
+            masonry.Quad(material,a,b,c,d);
+            masonry.Triangle(material,a,d,e);
+            // A few broken corners carry the interior pen marks. Most of the paving is open paper.
+            if(pattern%8!=1 || right-left<.9f)return;
+            var origin=a+new Vector3(.07f,.004f,.17f);
+            masonry.Triangle(joint,origin,origin+new Vector3(.18f,0,.115f),origin+new Vector3(.49f,0,.24f));
+            origin+=new Vector3(.24f,0,.03f);
+            masonry.Triangle(joint,origin,origin+new Vector3(.07f,0,.065f),origin+new Vector3(.20f,0,.08f));
         }
         void Stairs()
         {
@@ -113,22 +135,18 @@ namespace ShifterGame
         }
         void Canal()
         {
-            for(int i=0;i<105;i++)
+            // Higher flumes empty into the harbour at their sides. At a low viewing angle,
+            // a single water plane at the bottom of the harbour would be hidden by the near bank.
+            Watercourse(-4.28f,4.28f,-10.35f,-8.95f,-.22f);
+            Watercourse(-8.26f,8.26f,4f,8f,-.55f);
+            Watercourse(-6.51f,6.51f,69f,72.18f,-.47f);
+            foreach(float lip in new[]{3.86f,8.14f})
             {
-                float x=Mathf.Repeat(i*3.849f,45f)-22.5f;
-                float z=4.16f+Mathf.Repeat(i*.71391f,3.64f);
-                masonry.Box(i%6==0?foam:deep,new Vector3(x,-1.445f+(i%3)*.0018f,z),
-                    new Vector3(.24f+Mathf.Repeat(i*.41f,1.26f),.01f,.018f+(i%3)*.01f),Quaternion.Euler(0,(i%5)-2,0));
-            }
-            for(int i=0;i<18;i++)
-                masonry.Box(i%5==0?foam:deep,-8+i*.95f,-1.44f,-9.7f+Mathf.Sin(i*2.68f)*.48f,.48f,.014f,.03f);
-            foreach(float lip in new[]{3.84f,8.16f})
-            {
-                for(int i=0;i<12;i++)
+                for(int i=0;i<6;i++)
                 {
-                    float x=-7.7f+i*1.4f;
-                    masonry.Box(cut,x,-.015f,lip,1.36f,.09f,.28f);
-                    if((i%2)==0)masonry.Box(brass,x,.034f,lip,.42f,.012f,.19f);
+                    float x=-6.82f+i*2.73f;
+                    masonry.Box(edge,x,.005f,lip,2.71f,.08f,.24f);
+                    if(i==1 || i==3)masonry.Box(brass,x,.048f,lip,.32f,.012f,.21f);
                 }
             }
             foreach(float x in new[]{StoneAt.x-1.51f,StoneAt.x+1.51f})
@@ -144,27 +162,70 @@ namespace ShifterGame
             for(int i=0;i<2;i++)
                 Chevron(StoneAt.x,.024f,8.52f+i*.45f,.5f,gold);
         }
+        void Watercourse(float left,float right,float near,float far,float level)
+        {
+            float width=right-left, depth=far-near;
+            float x=(left+right)*.5f, z=(near+far)*.5f;
+            masonry.Box(water,x,level-.065f,z,width,.13f,depth+.045f);
+            float shadow=Mathf.Min(.43f,depth*.12f);
+            masonry.Quad(eddy,new Vector3(left,level+.008f,far-shadow),
+                new Vector3(left,level+.008f,far),new Vector3(right,level+.008f,far),
+                new Vector3(right,level+.008f,far-shadow*.67f));
+            WaterDash(left+width*.25f,z+.10f,level+.025f,.76f);
+            WaterDash(left+width*.65f,z-.19f,level+.025f,1.07f);
+            WaterDash(left+width*.67f,z-.02f,level+.025f,.43f);
+            for(int outlet=0;outlet<2;outlet++)
+            {
+                float rim=outlet==0?left:right;
+                float inside=outlet==0?1:-1;
+                masonry.Box(quay,rim,-.85f,z,.22f,1.34f,depth+.08f);
+                // The squared weir conceals the side of the elevated water plane.
+                masonry.Box(edge,rim,level+.045f,z,.29f,.13f,depth+.09f);
+                float post=rim+inside*.34f;
+                masonry.Box(ink,post,-.22f,far-.025f,.17f,.44f,.075f);
+                for(int line=0;line<3;line++)
+                    masonry.Box(ivory,post,-.10f-line*.12f,far-.07f,line==1?.072f:.14f,.032f,.019f);
+                float spout=rim-inside*.28f;
+                float mouth=near+.34f;
+                masonry.Box(quay,spout,-.83f,mouth,.62f,1.25f,.62f);
+                masonry.Box(brass,spout,level+.035f,mouth,.72f,.12f,.61f);
+                masonry.Box(ink,spout,level-.067f,mouth-.32f,.46f,.16f,.085f);
+                Overflow(spout,mouth-.36f,level-.10f);
+                float bank=rim+inside*1.13f;
+                masonry.Box(foam,bank,level+.018f,far-shadow-.057f,.71f,.014f,.028f);
+            }
+        }
+        void Overflow(float x,float z,float top)
+        {
+            const float pool=-1.46f;
+            var a=new Vector3(x-.12f,top,z);
+            var b=new Vector3(x+.15f,top,z);
+            var c=new Vector3(x+.14f,top-.20f,z-.14f);
+            var d=new Vector3(x-.15f,top-.20f,z-.14f);
+            var e=new Vector3(x+.21f,pool+.04f,z-.23f);
+            var f=new Vector3(x-.18f,pool+.04f,z-.23f);
+            masonry.Quad(deep,a,b,c,d);masonry.Quad(deep,d,c,e,f);
+            masonry.Quad(foam,a+Vector3.right*.07f,a+Vector3.right*.12f,
+                d+new Vector3(.125f,0,-.012f),d+new Vector3(.06f,0,-.012f));
+            masonry.Triangle(foam,d+new Vector3(.06f,0,-.012f),
+                d+new Vector3(.125f,0,-.012f),f+new Vector3(.09f,.13f,-.012f));
+            masonry.Ring(deep,new Vector3(x,pool+.027f,z-.24f),.34f,.037f,20);
+            masonry.Ring(foam,new Vector3(x,pool+.032f,z-.24f),.22f,.039f,16);
+        }
+        void WaterDash(float x,float z,float y,float width)
+        {
+            var a=new Vector3(x-width*.50f,y,z);
+            var b=new Vector3(x-width*.19f,y,z+.057f);
+            var c=new Vector3(x+width*.5f,y,z+.019f);
+            var d=new Vector3(x+width*.035f,y,z-.019f);
+            masonry.Quad(foam,a,b,c,d);
+        }
         void HarbourBasin()
         {
             // The entire yard sits in a stone-lined receiving basin. The apron and galleries
             // continue below pavement level so the broken canal reads as water between buildings.
             masonry.Box(water,0,-1.63f,42,145,.32f,202);
-            var random=new System.Random(1708);
-            for(int i=0;i<360;i++)
-            {
-                float x=(float)random.NextDouble()*58f-29f;
-                float z=(float)random.NextDouble()*57f-24f;
-                float length=.50f+(float)random.NextDouble()*2.45f;
-                float width=.035f+(float)random.NextDouble()*.12f;
-                Material tint=i%17==0?foam:i%5==0?deep:eddy;
-                float y=tint==foam?-1.436f:tint==deep?-1.444f:-1.458f;
-                var a=new Vector3(x,y,z);
-                var b=a+new Vector3(length*.37f,0,width);
-                var c=a+new Vector3(length,0,width*.7f);
-                var d=a+new Vector3(length*.42f,0,width*.21f);
-                masonry.Quad(tint,a,b,c,d);
-            }
-            // Tall piers, visible coping seams and arched culverts beneath the three main decks.
+            // Deep piers continue below the lower harbour; the stepped courses also show the drop into a flume.
             BasinFooting(-4.1f,4.1f,-16.8f,-10.35f);
             BasinFooting(-8.2f,8.2f,-8.95f,4);
             BasinFooting(-8.2f,8.2f,8,20.6f);
@@ -217,6 +278,8 @@ namespace ShifterGame
                 foreach(float z in new[]{zmin+.05f,zmax-.05f})
                 {
                     float sign=z<cz?-1:1;
+                    masonry.Box(quay,x,-.47f,z+sign*.08f,.28f,.55f,.14f);
+                    masonry.Box(cut,x,-.22f,z+sign*.085f,.42f,.12f,.17f);
                     masonry.Box(cut,x,-1.24f,z,.46f,.64f,.31f);
                     masonry.Box(brass,x,-.98f,z,.50f,.065f,.34f);
                     // Each outlet is inset in the facade rather than projected over the floor.
@@ -258,8 +321,8 @@ namespace ShifterGame
                 }
                 Pennant(sign*7.5f,-7.68f,1.3f,sign<0?banner:oxide);
             }
-            // Scattered stone chippings stay against the broken landing edge.
-            for(int i=0;i<13;i++)
+            // Loose stones mark the two broken corners; the takeoff remains clear.
+            for(int i=0;i<5;i++)
             {
                 float side=i%2==0?-1:1;
                 masonry.Box(i%3==0?edge:cut,new Vector3(side*(2.9f+Mathf.Sin(i*4.1f)*.48f),.055f,-8.67f+(i%4)*.15f),

@@ -106,7 +106,7 @@ namespace ShifterGame
                     Random.Range(-35,35),Random.Range(-280,280),form==1?1:8,form==4?shade:Color.white,form==1?.45f:1);
             }
             Print(impact[form],point,1.02f*k,2.03f*k,heavy?.36f:.28f,
-                roll:Random.Range(-21,21),impactPlate:form+1);
+                roll:Random.Range(-21,21),impactPlate:form+1+(heavy?5:0));
             ShifterSession.I?.Cue(strikeSounds[form],at);
         }
 
@@ -264,7 +264,8 @@ namespace ShifterGame
         void Draw(Mark p,float age)
         {
             float u=age/p.life;
-            float spread=p.impactPlate!=0?Mathf.Clamp01(u/.54f):u;
+            // Hold the first contact drawing for two exposures. Movement and the camera keep their cadence.
+            float spread=p.impactPlate!=0?Mathf.Clamp01(Mathf.Floor(age*24f)/24f/(p.life*.54f)):u;
             float size=Mathf.Lerp(p.start,p.end,Mathf.SmoothStep(0,1,spread));
             var point=p.attached?p.follow.position+p.point:p.point+p.velocity*age-Vector3.up*(.5f*p.gravity*age*age);
             Vector3 right=p.ground?Vector3.right:view.transform.right;

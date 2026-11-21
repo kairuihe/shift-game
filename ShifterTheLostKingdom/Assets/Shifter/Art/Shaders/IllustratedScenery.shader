@@ -22,7 +22,12 @@ Shader "Shifter/Illustrated scenery"
             }
             half4 Fragment(Var i):SV_Target {
                 half4 paint=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv);clip(paint.a-.42);
-                return half4(MixFog(paint.rgb*_BaseColor.rgb,i.fog),1);
+                // A single cool wash separates the unlit illustrated skyline from the
+                // warm foreground actors. Preserve the architectural ink and large key shapes.
+                half intensity=dot(paint.rgb,half3(.24,.62,.14));
+                half3 print=lerp(intensity.xxx,paint.rgb,.72);
+                print=lerp(print,half3(.12,.19,.23),.16);
+                return half4(MixFog(print*_BaseColor.rgb,i.fog),1);
             }
             ENDHLSL
         }

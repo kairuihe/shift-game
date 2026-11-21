@@ -22,22 +22,25 @@ namespace ShifterGame
             camera.transform.position=level.Spawn+ShifterSession.CameraOffset;
             camera.transform.rotation=Quaternion.LookRotation(-ShifterSession.CameraOffset,Vector3.up);
             camera.orthographicSize=6.55f;
-            camera.backgroundColor=new Color(.16f,.24f,.27f);
+            camera.backgroundColor=new Color(.43f,.57f,.60f);
             var cameraData=camera.GetUniversalAdditionalCameraData();
             cameraData.renderPostProcessing=true;
             cameraData.antialiasing=AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             cameraData.antialiasingQuality=AntialiasingQuality.High;
             var sun=RenderSettings.sun;
-            sun.transform.rotation=Quaternion.Euler(39,-54,0);
-            sun.color=new Color(1f,.84f,.63f);
-            sun.intensity=1.88f;
-            sun.shadowStrength=.80f;
-            RenderSettings.ambientSkyColor=new Color(.52f,.64f,.74f);
-            RenderSettings.ambientEquatorColor=new Color(.42f,.51f,.57f);
-            RenderSettings.ambientGroundColor=new Color(.37f,.30f,.25f);
-            RenderSettings.fogColor=new Color(.25f,.34f,.39f);
-            RenderSettings.fogStartDistance=32;
-            RenderSettings.fogEndDistance=68;
+            sun.transform.rotation=Quaternion.Euler(41,64,0);
+            sun.color=new Color(1f,.89f,.71f);
+            sun.intensity=1.42f;
+            sun.shadows=LightShadows.Hard;
+            sun.shadowStrength=.98f;
+            sun.shadowBias=.035f;
+            sun.shadowNormalBias=.20f;
+            RenderSettings.ambientSkyColor=new Color(.73f,.81f,.85f);
+            RenderSettings.ambientEquatorColor=new Color(.62f,.69f,.70f);
+            RenderSettings.ambientGroundColor=new Color(.61f,.54f,.45f);
+            RenderSettings.fogColor=new Color(.43f,.57f,.60f);
+            RenderSettings.fogStartDistance=34;
+            RenderSettings.fogEndDistance=77;
 
             var prior=session.transform.Find("Foundry scenery");
             if(prior) Object.DestroyImmediate(prior.gameObject);
@@ -45,14 +48,21 @@ namespace ShifterGame
             set.SetParent(session.transform,false);
             var arcade=SceneryMaterial("CanalArcade");
             var foundry=SceneryMaterial("EmberFoundry");
-            Plate(set,arcade,new Vector3(-12.5f,-2.7f,-4.6f),13,49);
-            Plate(set,foundry,new Vector3(14.2f,-2.2f,4.1f),14,-42);
+            Plate(set,arcade,new Vector3(-12.1f,-2.4f,-3.7f),13.3f,38);
+            Plate(set,foundry,new Vector3(14.0f,-2.2f,5.2f),14.5f,-36);
             Plate(set,arcade,new Vector3(-13.8f,-2.7f,15.8f),18,57);
             Plate(set,foundry,new Vector3(-13.7f,-2.7f,32f),17,50);
             Plate(set,arcade,new Vector3(13.8f,-3.3f,55f),17,-58);
             Plate(set,arcade,new Vector3(-14f,-3.3f,75f),18,56);
             Plate(set,foundry,new Vector3(0,-.15f,113.3f),23,0);
 
+            var guild=MaterialAt("KingfisherGuild","Shifter/Guild mosaic");
+            guild.SetTexture("_BaseMap",AssetDatabase.LoadAssetAtPath<Texture2D>(Art+"KingfisherGuild.png"));
+            guild.SetFloat("_Ink",.69f);
+            Mosaic(set,guild,new Vector3(0,.009f,-15.05f),2.05f,3.15f,-7);
+            Mosaic(set,guild,new Vector3(-4.15f,.009f,11.58f),2.9f,4.1f,10);
+            Mosaic(set,guild,new Vector3(-4.04f,.009f,54.79f),2.65f,3.5f,-8);
+            Mosaic(set,guild,new Vector3(5.52f,.009f,93.6f),2.36f,3.17f,11);
             foreach(var t in level.GetComponentsInChildren<Transform>())
                 if(t.name=="Beacon placement") Brazier(set,t.position+Vector3.up*(1.25f*t.lossyScale.y));
 
@@ -62,16 +72,27 @@ namespace ShifterGame
             {
                 profile=ScriptableObject.CreateInstance<VolumeProfile>();profile.name="Workshop dusk";
                 AssetDatabase.CreateAsset(profile,Art+"WorkshopDusk.asset");
-                var bloom=profile.Add<Bloom>(); bloom.intensity.Override(.18f); bloom.threshold.Override(.93f);
-                bloom.scatter.Override(.58f); AssetDatabase.AddObjectToAsset(bloom,profile);
+                var bloom=profile.Add<Bloom>();AssetDatabase.AddObjectToAsset(bloom,profile);
                 var tone=profile.Add<Tonemapping>();tone.mode.Override(TonemappingMode.Neutral);
                 AssetDatabase.AddObjectToAsset(tone,profile);
-                var grade=profile.Add<ColorAdjustments>();grade.contrast.Override(6f);
-                grade.saturation.Override(4f);AssetDatabase.AddObjectToAsset(grade,profile);
+                var grade=profile.Add<ColorAdjustments>();AssetDatabase.AddObjectToAsset(grade,profile);
+            }
+            if(profile.TryGet<Tonemapping>(out var press))
+            {
+                press.mode.Override(TonemappingMode.None);EditorUtility.SetDirty(press);
+            }
+            if(profile.TryGet<Bloom>(out var glow))
+            {
+                glow.intensity.Override(.07f);glow.threshold.Override(1.10f);glow.scatter.Override(.43f);
+                EditorUtility.SetDirty(glow);
+            }
+            if(profile.TryGet<ColorAdjustments>(out var inks))
+            {
+                inks.contrast.Override(2f);inks.saturation.Override(1f);EditorUtility.SetDirty(inks);
             }
             volume.isGlobal=true;volume.priority=2;volume.sharedProfile=profile;
 
-            var ink=MaterialAt("EngravedContours","Shifter/Engraved contours");ink.SetFloat("_LineStrength",.56f);
+            var ink=MaterialAt("EngravedContours","Shifter/Engraved contours");ink.SetFloat("_LineStrength",1f);
             foreach(string name in new[]{"PC_Renderer","Mobile_Renderer"})
             {
                 var data=AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/Settings/"+name+".asset");
@@ -89,7 +110,7 @@ namespace ShifterGame
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
-            Debug.Log("Workshop dusk lighting, north-facing camera and engraved architecture saved.");
+            Debug.Log("Canal daylight, illustrated architecture and silhouette ink saved.");
         }
 
         static Material MaterialAt(string file,string shader)
@@ -110,8 +131,19 @@ namespace ShifterGame
             var m=MaterialAt(name,"Shifter/Illustrated scenery");
             var tex=AssetDatabase.LoadAssetAtPath<Texture2D>(Art+name+".png");
             if(!tex)throw new InvalidOperationException("Missing scenery plate "+name);
-            m.SetTexture("_BaseMap",tex);
+            m.SetTexture("_BaseMap",tex);m.SetColor("_BaseColor",new Color(.90f,.91f,.88f));
             return m;
+        }
+        static void Mosaic(Transform set,Material material,Vector3 centre,float width,float depth,float yaw)
+        {
+            var tile=GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.DestroyImmediate(tile.GetComponent<Collider>());
+            tile.name="Kingfisher guild inlay";tile.transform.SetParent(set,false);
+            tile.transform.localPosition=centre;
+            tile.transform.localRotation=Quaternion.Euler(0,yaw,0)*Quaternion.Euler(90,0,0);
+            tile.transform.localScale=new Vector3(width,depth,1);
+            var r=tile.GetComponent<MeshRenderer>();
+            r.sharedMaterial=material;r.shadowCastingMode=ShadowCastingMode.Off;
         }
         static void Plate(Transform parent,Material material,Vector3 floor,float width,float yaw)
         {
@@ -134,7 +166,7 @@ namespace ShifterGame
             var ledge=AssetDatabase.LoadAssetAtPath<Material>(source+"Capstones · damp limestone.mat");
             var copper=AssetDatabase.LoadAssetAtPath<Material>(source+"Copper · verdigris.mat");
             // These abutments give the canal buildings a visible roof, returns, and foundations at the waterline.
-            float depth=width*.16f;
+            float depth=width*.088f;
             if(material.name=="CanalArcade")
             {
                 foreach(float column in new[]{-.43f,-.155f,.155f,.43f})
@@ -172,7 +204,7 @@ namespace ShifterGame
         {
             var light = new GameObject("Brazier light").AddComponent<Light>();
             light.transform.SetParent(parent,false); light.transform.position=flame+Vector3.up*.12f;
-            light.type=LightType.Point;light.range=4.7f;light.intensity=3.4f;
+            light.type=LightType.Point;light.range=3.4f;light.intensity=1.7f;
             light.color=new Color(1f,.52f,.20f);light.shadows=LightShadows.None;
         }
     }

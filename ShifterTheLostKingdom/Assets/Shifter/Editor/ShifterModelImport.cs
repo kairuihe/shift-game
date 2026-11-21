@@ -22,7 +22,7 @@ namespace Shifter.Art
         private bool IsModel => assetPath.StartsWith(Models, StringComparison.Ordinal);
         private bool IsCharacter => IsModel && Characters.Contains(Path.GetFileNameWithoutExtension(assetPath));
 
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         private void OnPreprocessTexture()
         {
@@ -65,11 +65,37 @@ namespace Shifter.Art
             importer.clipAnimations = clips;
         }
 
+        // Inks use the undeformed figure surface. World-space or screen-space dots would
+        // slide over a turning shoulder and crawl while the character ran across the page.
+        private static void StampRestCoordinates(SkinnedMeshRenderer figure)
+        {
+            var mesh = figure.sharedMesh;
+            var vertices = mesh.vertices;
+            if (vertices.Length == 0) return;
+            var transform = figure.transform.localToWorldMatrix;
+            var bounds = new Bounds(transform.MultiplyVector(vertices[0]), Vector3.zero);
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                vertices[i] = transform.MultiplyVector(vertices[i]);
+                bounds.Encapsulate(vertices[i]);
+            }
+            float span = Mathf.Max(.001f, Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y,bounds.size.z)));
+            var coordinates = new List<Vector4>(vertices.Length);
+            foreach (var vertex in vertices)
+            {
+                Vector3 p = (vertex - bounds.center) / span;
+                coordinates.Add(new Vector4(p.x,p.y,p.z,2f));
+            }
+            mesh.SetUVs(2,coordinates);
+        }
+
         private void OnPostprocessModel(GameObject root)
         {
             if (!IsModel) return;
             foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
             {
+                if (IsCharacter && renderer is SkinnedMeshRenderer figure && figure.sharedMesh)
+                    StampRestCoordinates(figure);
                 var slots = renderer.sharedMaterials;
                 for (int i = 0; i < slots.Length; ++i)
                 {

@@ -13,7 +13,7 @@ namespace ShifterGame
         readonly string[] skills = {"磐石推进","引路之光","霜束","繁枝筑路","影行"};
         readonly string[] actions = {"石锤横扫，蓄力震地","杖尖射击，蓄力光球","快速剑斩，蓄力霜刃","抛出藤网，蓄力扩大范围","去回两段飞镖，满蓄追镖"};
         readonly string[] details = {"在金色导轨旁推动石块，铺平过渠的路。","召唤光球照亮刻印，换形后光球仍会跟随。","朝前方放出霜束，可冻结敌人或闸轮。","使维修锚点长出藤梯，按 F 进梯。","化为暗影，加速并穿越检修栅栏。"};
-        Texture2D cover, titleShade, brassPlate;
+        Texture2D cover, titleShade;
         readonly Texture2D[] portraits = new Texture2D[5];
         Font font, serif;
         GUIStyle label;
@@ -22,7 +22,6 @@ namespace ShifterGame
         void Awake()
         {
             cover = Resources.Load<Texture2D>("Shifter/WorkshopTitle");
-            brassPlate = Resources.Load<Texture2D>("Shifter/Print/FoundryMetal");
             for (int i=0;i<5;i++) portraits[i]=Resources.Load<Texture2D>("Shifter/Portraits/"+ShifterPlayer.Names[i]);
             font = Resources.Load<Font>("Shifter/WorkshopSans");
             titleShade = new Texture2D(128,1,TextureFormat.RGBA32,false);
@@ -97,7 +96,11 @@ namespace ShifterGame
         void Portrait(Rect r,int i)
         {
             Fill(r,washed);
-            if (portraits[i]) GUI.DrawTexture(r,portraits[i],ScaleMode.ScaleToFit,true);
+            if (portraits[i])
+            {
+                float visibleHeight = Mathf.Min(1, r.height/r.width);
+                GUI.DrawTextureWithTexCoords(r,portraits[i],new Rect(0,1-visibleHeight,1,visibleHeight));
+            }
             else Text(r,ShifterPlayer.Names[i].Substring(0,1),Mathf.RoundToInt(r.height*.60f),ShifterPlayer.Colors[i],TextAnchor.MiddleCenter,true);
         }
         void Hud()
@@ -159,8 +162,8 @@ namespace ShifterGame
             bool training=lesson>=0 && lesson<5;
             float height=training?133:77;
             Fill(new Rect(x,15,width,height),ink);
-            if(brassPlate) GUI.DrawTexture(new Rect(x,15,5,height),brassPlate,ScaleMode.ScaleAndCrop);
             Color accent=training?ShifterPlayer.Colors[lesson]:brass;
+            Fill(new Rect(x,15,4,height),accent);
             string head=training ? (lesson+1)+" / 5    "+ShifterPlayer.Names[lesson]+"   ·   "+level.LessonName :
                 lesson==5 ? "烬炉工坊   /   最终演练" : "余 烬 修 复 所";
             Text(new Rect(x+15,20,width-27,24),head,14,accent);

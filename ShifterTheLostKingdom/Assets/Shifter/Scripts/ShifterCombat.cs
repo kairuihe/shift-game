@@ -9,6 +9,14 @@ namespace ShifterGame
     // Effects belong to the current repairworks instance so checkpoint reloads clean them up together.
     public sealed class ShifterCombat : MonoBehaviour
     {
+        internal const float BoltRange=7f, SeedRange=7f, BladeRange=6f, BladeRadius=.65f, TwinOffset=.16f;
+        internal static float BoltRadius(bool nova) => nova ? .38f : .30f;
+        internal static float NovaRadius(float power) => Mathf.Lerp(1,2,power);
+        internal static float SeedRadius(float power) => power<0 ? 1.5f : Mathf.Lerp(1.5f,2.5f,power);
+        internal static float WaveRadius(float power) => Mathf.Lerp(3,5,power);
+        internal static float MeleeRange(int form,bool charged) => form==0 || charged ? 3f : 2f;
+        internal static float MeleeAngle(int form,bool charged) => form==0 || charged ? 100f : 80f;
+        static readonly RaycastHit[] queryHits = new RaycastHit[32];
         static Material fxMaterial;
         static MaterialPropertyBlock tintBlock;
         readonly HashSet<ShifterEnemy> touched = new HashSet<ShifterEnemy>();
@@ -62,23 +70,41 @@ namespace ShifterGame
         }
 
         public static bool FirstHit(Vector3 origin,Vector3 direction,float distance,Transform ignored,out RaycastHit hit)
+            => FirstHit(origin,direction,distance,ignored,0,out hit);
+
+        internal static bool FirstHit(Vector3 origin,Vector3 direction,float distance,Transform ignored,float radius,out RaycastHit hit)
         {
             hit=default;
             if (distance<=0 || direction.sqrMagnitude<.0001f) return false;
             float best=float.PositiveInfinity;
-            foreach(var candidate in Physics.RaycastAll(origin,direction,distance,~0,QueryTriggerInteraction.Ignore))
+            var hits=Query(origin,direction,distance,radius,out int count);
+            for(int i=0;i<count;i++)
             {
+                var candidate=hits[i];
                 if (ignored != null && candidate.collider.transform.IsChildOf(ignored)) continue;
                 if (candidate.distance<best) { best=candidate.distance;hit=candidate; }
             }
             return !float.IsPositiveInfinity(best);
         }
 
+        // Normal queries never allocate. A dense set of colliders still gets an exhaustive search.
+        static RaycastHit[] Query(Vector3 origin,Vector3 direction,float distance,float radius,out int count)
+        {
+            count=radius>0 ? Physics.SphereCastNonAlloc(origin,radius,direction,queryHits,distance,~0,QueryTriggerInteraction.Ignore)
+                : Physics.RaycastNonAlloc(origin,direction,queryHits,distance,~0,QueryTriggerInteraction.Ignore);
+            if(count<queryHits.Length) return queryHits;
+            var all=radius>0 ? Physics.SphereCastAll(origin,radius,direction,distance,~0,QueryTriggerInteraction.Ignore)
+                : Physics.RaycastAll(origin,direction,distance,~0,QueryTriggerInteraction.Ignore);
+            count=all.Length; return all;
+        }
+
         internal static float StaticReach(Vector3 origin,Vector3 direction,float maximum)
         {
             float length=maximum;
-            foreach (var hit in Physics.RaycastAll(origin,direction,maximum,~0,QueryTriggerInteraction.Ignore))
+            var hits=Query(origin,direction,maximum,0,out int count);
+            for(int i=0;i<count;i++)
             {
+                var hit=hits[i];
                 if (hit.collider.GetComponentInParent<ShifterEnemy>()!=null || hit.collider.GetComponentInParent<ShifterPlayer>()!=null) continue;
                 length=Mathf.Min(length,hit.distance);
             }
@@ -88,8 +114,10 @@ namespace ShifterGame
         internal static bool Ground(Vector3 from,float distance,out Vector3 ground)
         {
             ground=from;float best=float.PositiveInfinity;
-            foreach (var hit in Physics.RaycastAll(from,Vector3.down,distance,~0,QueryTriggerInteraction.Ignore))
+            var hits=Query(from,Vector3.down,distance,0,out int count);
+            for(int i=0;i<count;i++)
             {
+                var hit=hits[i];
                 if (hit.normal.y<.52f || hit.distance>=best || hit.collider.GetComponentInParent<ShifterPlayer>()!=null || hit.collider.GetComponentInParent<ShifterEnemy>()!=null) continue;
                 best=hit.distance;ground=hit.point;
             }
@@ -207,10 +235,11 @@ namespace ShifterGame
             float distance=Mathf.Min(speed*Time.deltaTime,range-travelled);
             Transform owner=kind==ShifterShot.Arrow?(shooter==null?null:shooter.transform):(player==null?null:player.transform);
             Vector3 prev=transform.position;
-            bool collision=FirstHit(prev,heading,distance,owner,out var hit);
+            float radius=kind==ShifterShot.Arrow ? 0 : BoltRadius(kind==ShifterShot.Nova);
+            bool collision=FirstHit(prev,heading,distance,owner,radius,out var hit);
             if (collision)
             {
-                transform.position=hit.point;
+                transform.position=prev+heading*hit.distance;
                 var foe=hit.collider.GetComponentInParent<ShifterEnemy>();
                 var victim=hit.collider.GetComponentInParent<ShifterPlayer>();
                 if (kind==ShifterShot.Bolt && foe!=null && foe.Alive)
@@ -224,10 +253,10 @@ namespace ShifterGame
             if (!collision && travelled<range-.001f) return;
             if (kind==ShifterShot.Nova) 
             {
-                float radius=Mathf.Lerp(1,2,power);
                 Vector3 center=transform.position-heading*.06f;
-                Blast(center,radius,damage, power>=1 ? 1.5f:0, 0);
-                ShifterInk.InScene()?.Bloom(center,radius,false,.35f);
+                float blastRadius=NovaRadius(power);
+                Blast(center,blastRadius,damage, power>=1 ? 1.5f:0, 0);
+                ShifterInk.InScene()?.Bloom(center,blastRadius,false,.35f);
             }
             Destroy(gameObject);
         }
@@ -261,7 +290,7 @@ namespace ShifterGame
             if (!blocked && t<1) return;
             Vector3 center=transform.position;
             if (blocked && Ground(center+Vector3.up*.1f,5,out var floor)) center=floor+Vector3.up*.07f;
-            float r=power<0?1.5f:Mathf.Lerp(1.5f,2.5f,power);
+            float r=SeedRadius(power);
             Blast(center,r,damage,0,power<0?1:0);
             ShifterInk.InScene()?.Bloom(center,r,true,power<0?.45f:Mathf.Lerp(1.5f,3f,power));
             if (power>=0)
@@ -299,7 +328,7 @@ namespace ShifterGame
             {
                 if(!e.Alive || touched.Contains(e)) continue;
                 Vector3 closest=prev+heading*Mathf.Clamp(Vector3.Dot(e.Chest-prev,heading),0,allowed);
-                if ((e.Chest-closest).sqrMagnitude>.65f*.65f) continue;
+                if ((e.Chest-closest).sqrMagnitude>BladeRadius*BladeRadius) continue;
                 touched.Add(e);e.Hit(damage,Vector3.zero,attackingForm:4,incoming:heading,heavy:power>=.95f);
             }
             transform.position=next;Tail(prev,next);

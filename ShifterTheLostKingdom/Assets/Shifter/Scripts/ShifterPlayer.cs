@@ -35,7 +35,7 @@ namespace ShifterGame
 
         readonly GameObject[] models = new GameObject[5];
         readonly ShifterPose[] poses = new ShifterPose[5];
-        LineRenderer preview, impactPreview;
+        ShifterAim preview;
         Light sigilLight;
         Transform traceWeapon;
         readonly Transform[] effectSockets=new Transform[5];
@@ -72,8 +72,8 @@ namespace ShifterGame
             if (models[4] != null)
                 foreach (var t in models[4].GetComponentsInChildren<Transform>(true))
                     if (t.name == "WeaponMesh") { traceWeapon = t; break; }
-            preview = ShifterCombat.NewLine("Weapon reach",transform,.045f,Colors[0]);
-            impactPreview = ShifterCombat.NewLine("Seed landing",transform,.045f,Colors[3]);
+            preview = new GameObject("Weapon footprint").AddComponent<ShifterAim>();
+            preview.transform.SetParent(transform, false);
             sigilLight = new GameObject("Guiding light").AddComponent<Light>();
             sigilLight.transform.SetParent(transform, false);
             sigilLight.color = Colors[1]; sigilLight.range = 8; sigilLight.intensity = 3;
@@ -190,9 +190,15 @@ namespace ShifterGame
             Vector3 r = Vector3.Cross(Vector3.up,f);
             float x = (keys.dKey.isPressed?1:0) - (keys.aKey.isPressed?1:0);
             float z = (keys.wKey.isPressed?1:0) - (keys.sKey.isPressed?1:0);
-            Vector3 input = Vector3.ClampMagnitude(r*x + f*z,1);
+            Vector2 input = Vector2.ClampMagnitude(new Vector2(x,z),1);
             float v = walkSpeed * speed[Form] * (ShadowLeft > 0 ? 1.5f : 1f) * (Charging && Form == 0 ? .5f : 1f);
-            planar = Vector3.MoveTowards(planar,input*v,(input.sqrMagnitude>0?35:48)*Time.deltaTime);
+            // An orthographic view foreshortens motion along the ground's depth axis.
+            // Accelerate in the image plane so starts, stops and diagonals feel the same.
+            float depthScale = cam ? Mathf.Clamp(Vector3.Dot(cam.transform.up,f),.15f,1f) : 1f;
+            float scale = Mathf.Sqrt(depthScale);
+            var projected = new Vector2(Vector3.Dot(planar,r), Vector3.Dot(planar,f)*depthScale);
+            projected = Vector2.MoveTowards(projected,input*(v*scale),(input.sqrMagnitude>0?35:48)*scale*Time.deltaTime);
+            planar = r*projected.x + f*(projected.y/depthScale);
             bool onGround = Body.isGrounded;
             if (onGround && vertical < 0) vertical = -2;
             if (onGround && keys.spaceKey.wasPressedThisFrame)
@@ -206,7 +212,7 @@ namespace ShifterGame
             bool nowGrounded = (collision & CollisionFlags.Below) != 0;
             if (!grounded && nowGrounded && vertical < -5) { Cue("land"); Animate("Land", .13f); }
             grounded = nowGrounded;
-            Vector3 facing = mouse.rightButton.isPressed || attackHeld || Time.time < animationUntil ? Aim : input;
+            Vector3 facing = mouse.rightButton.isPressed || attackHeld || Time.time < animationUntil ? Aim : planar;
             if (facing.sqrMagnitude>.001f)
                 transform.rotation = Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(facing),720*Time.deltaTime);
         }
@@ -214,8 +220,7 @@ namespace ShifterGame
         public void CancelAttack()
         {
             attackHeld = false; chargeCue = false; fullCue = false;
-            if (preview != null) preview.enabled = false;
-            if (impactPreview != null) impactPreview.enabled = false;
+            if (preview != null) preview.Hide();
         }
 
         void ReadAttack(Mouse mouse)
@@ -258,7 +263,7 @@ namespace ShifterGame
         Vector3 SeedEnd()
         {
             Vector3 point = aimAtEnemy ? AimPoint - Vector3.up*.85f : AimPoint;
-            Vector3 delta = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(point-transform.position, Vector3.up),7f);
+            Vector3 delta = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(point-transform.position, Vector3.up),ShifterCombat.SeedRange);
             Vector3 probe = transform.position + delta;
             if (ShifterCombat.Ground(probe + Vector3.up*4.5f, 9f, out Vector3 ground)) return ground + Vector3.up*.09f;
             return probe + Vector3.up*.09f;
@@ -282,14 +287,14 @@ namespace ShifterGame
                     recovery[1] = Time.time + (charged ? .5f : step == 2 ? .55f : .35f);
                     Vector3 heading = ShotDirection();
                     if (charged)
-                        ShifterCombat.Projectile(Stage,this,ShifterShot.Nova,Launch,heading,7,11,Mathf.Lerp(35,65,power),power);
+                        ShifterCombat.Projectile(Stage,this,ShifterShot.Nova,Launch,heading,ShifterCombat.BoltRange,11,Mathf.Lerp(35,65,power),power);
                     else if (step == 1)
                     {
-                        Vector3 side = Vector3.Cross(Vector3.up,heading).normalized*.16f;
-                        ShifterCombat.Projectile(Stage,this,ShifterShot.Bolt,Launch+side,heading,7,14,12,0);
-                        ShifterCombat.Projectile(Stage,this,ShifterShot.Bolt,Launch-side,heading,7,14,12,0);
+                        Vector3 side = Vector3.Cross(Vector3.up,heading).normalized*ShifterCombat.TwinOffset;
+                        ShifterCombat.Projectile(Stage,this,ShifterShot.Bolt,Launch+side,heading,ShifterCombat.BoltRange,14,12,0);
+                        ShifterCombat.Projectile(Stage,this,ShifterShot.Bolt,Launch-side,heading,ShifterCombat.BoltRange,14,12,0);
                     }
-                    else ShifterCombat.Projectile(Stage,this,ShifterShot.Bolt,Launch,heading,7,14,step==0?baseDamage[1]:32,step==2?1:0);
+                    else ShifterCombat.Projectile(Stage,this,ShifterShot.Bolt,Launch,heading,ShifterCombat.BoltRange,14,step==0?baseDamage[1]:32,step==2?1:0);
                     combo = charged ? 0 : (step+1)%3;
                     nextComboAt = Time.time+1f; Cue("shot"); break;
                 case 2:
@@ -303,7 +308,7 @@ namespace ShifterGame
                     recovery[4] = Time.time+.15f;
                     HasBladeOut = true;
                     if (traceWeapon != null) traceWeapon.gameObject.SetActive(false);
-                    ShifterCombat.Projectile(Stage,this,ShifterShot.Blade,Launch,ShotDirection(),6,charged?15:11,
+                    ShifterCombat.Projectile(Stage,this,ShifterShot.Blade,Launch,ShotDirection(),ShifterCombat.BladeRange,charged?15:11,
                         charged ? (power>=1?30:Mathf.Lerp(20,25,power)) : baseDamage[4], charged?power:0);
                     Cue("shot"); break;
             }
@@ -317,11 +322,11 @@ namespace ShifterGame
             Vector3 feet = transform.position;
             if (form == 0 && charged)
             {
-                ShifterCombat.Wave(Stage,this,feet,Mathf.Lerp(3,5,p), Mathf.Lerp(60,100,p),p>=1);
+                ShifterCombat.Wave(Stage,this,feet,ShifterCombat.WaveRadius(p), Mathf.Lerp(60,100,p),p>=1);
                 yield break;
             }
-            float range = form == 0 || charged ? 3f : 2f;
-            float angle = form == 0 || charged ? 100f : 80f;
+            float range = ShifterCombat.MeleeRange(form,charged);
+            float angle = ShifterCombat.MeleeAngle(form,charged);
             ShifterInk.InScene()?.Slash(form==0,feet,direction,range,charged);
             foreach (var foe in ShifterEnemy.Active)
             {
@@ -435,26 +440,9 @@ namespace ShifterGame
         void UpdatePreview(Mouse mouse)
         {
             bool show = Session.HasSigil && (mouse.rightButton.isPressed || Charging) && ShadowLeft<=0 && !OnLadder;
-            preview.enabled=show; impactPreview.enabled=show && Form==3;
-            if (!show) return;
-            ShifterCombat.Tint(preview,Colors[Form]);
-            Vector3 feet = transform.position + Vector3.up*.08f;
-            if (Form==0 && Charging)
-                ShifterCombat.Circle(preview,feet,Mathf.Lerp(3,5,Charge01));
-            else if (Form==0 || Form==2)
-                ShifterCombat.Fan(preview,feet,Aim,Form==0 || Charging ? 3:2,Form==0 || Charging ?100:80);
-            else if (Form==3)
-            {
-                Vector3 end=SeedEnd(); preview.positionCount=21;
-                for (int i=0;i<21;i++) preview.SetPosition(i,ShifterCombat.ArcPoint(Launch,end,i/20f));
-                ShifterCombat.Circle(impactPreview,end,Charging?Mathf.Lerp(1.5f,2.5f,Charge01):1.5f);
-            }
-            else
-            {
-                Vector3 dir=ShotDirection();
-                float reach = ShifterCombat.StaticReach(Launch,dir,Form==1?7:6);
-                preview.positionCount=2;preview.SetPosition(0,Launch);preview.SetPosition(1,Launch+dir*reach);
-            }
+            if (!show) { preview.Hide(); return; }
+            preview.Draw(this,Launch,ShotDirection(),Form==3 ? SeedEnd() : AimPoint,
+                Form==1 && combo==1 && Time.time<=nextComboAt);
         }
     }
 }
