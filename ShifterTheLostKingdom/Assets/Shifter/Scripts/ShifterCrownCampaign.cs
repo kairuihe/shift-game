@@ -39,17 +39,17 @@ namespace ShifterGame
             Set(WindlassOpen) ? new Vector3(0,.1f,40) :
             SouthOpen ? new Vector3(-.8f,.1f,14.2f) : CrownArrival;
 
-        public string CampaignArea => !SouthOpen ? "南城 · 守水人广场" : !Set(RootsWoven) ? "中城 · 旱渠" :
-            !Set(WindlassOpen) ? "北岸 · 铰链岗" : "王庭 · 三孔总闸";
+        public string CampaignArea => !SouthOpen ? "South Ward · Waterkeepers' Square" : !Set(RootsWoven) ? "Midtown · Dry Canal" :
+            !Set(WindlassOpen) ? "North Bank · Chain Post" : "Royal Court · Triple Sluice";
 
         string CrownObjective
         {
             get
             {
-                if (!SouthOpen) return "重开南城水门";
-                if (!Set(WindlassOpen)) return "越过断渠，进入王庭";
-                if (!Set(WardenDown)) return "夺回总闸";
-                return Set(RiverFlowing) ? "河水重返王城" : "恢复主渠水压";
+                if (!SouthOpen) return "Reopen the south water gate";
+                if (!Set(WindlassOpen)) return "Cross the dry canal and reach the royal court";
+                if (!Set(WardenDown)) return "Retake the main sluice";
+                return Set(RiverFlowing) ? "Return the river to the capital" : "Restore pressure in the main canal";
             }
         }
 
@@ -126,7 +126,7 @@ namespace ShifterGame
                     if (!Set(WeightSet) && CrownNear(feet,CrownWeight,3.05f))
                     {
                         Session.Cue("push",CrownWeight);
-                        MarkCrown(WeightSet,"配重压住了旧城门的链条。");
+                        MarkCrown(WeightSet,"The counterweight pins the old gate chain.");
                         return true;
                     }
                     return false;
@@ -134,7 +134,7 @@ namespace ShifterGame
                     if (!Set(ChartLit) && CrownNear(feet,CrownChart,3.25f))
                     {
                         sunLines.gameObject.SetActive(true);
-                        MarkCrown(ChartLit,"失去光泽的釉面再次发亮。");
+                        MarkCrown(ChartLit,"The dull glaze shines again.");
                     }
                     return true;
                 case 2:
@@ -145,17 +145,17 @@ namespace ShifterGame
                         ShifterCombat.StaticReach(source,ray.normalized,ray.magnitude)>=ray.magnitude-.12f)
                     {
                         frozenRim.gameObject.SetActive(true);
-                        MarkCrown(WheelBraked,"闸轮冻结了。旧桥的根桩终于停止震动。");
+                        MarkCrown(WheelBraked,"The sluice wheel freezes. The old bridge piles stop shaking.");
                     }
                     return true;
                 case 3:
                     if (Set(WheelBraked) && !Set(RootsWoven) && CrownNear(feet,CrownRoot,3.2f))
                     {
                         Session.Cue("grow",CrownRoot);
-                        MarkCrown(RootsWoven,"藤根抓住了对岸。");
+                        MarkCrown(RootsWoven,"The roots take hold on the far bank.");
                         return true;
                     }
-                    if (CrownNear(feet,CrownRoot,3.2f)) Session.Notice("桥桩随闸轮剧烈颤动。");
+                    if (CrownNear(feet,CrownRoot,3.2f)) Session.Notice("The bridge piles shake with each turn of the sluice wheel.");
                     return false;
                 case 4:
                     chasingShadow=Set(RootsWoven) && feet.z>25 && feet.z<33.8f && Mathf.Abs(feet.x)<8;
@@ -171,13 +171,13 @@ namespace ShifterGame
             {
                 chasingShadow=false; beyondGrille=false;
                 p.Warp(CrownCheckpoint);
-                Session.Notice("守水人的引绳将你拉回安全的河岸。");
+                Session.Notice("The waterkeepers' lifeline pulls you back to shore.");
                 return;
             }
             if (!startedCrown)
             {
                 startedCrown=true;
-                if (flags==0) Session.Notice("断水第三天，南城的井底露出了白石。");
+                if (flags==0) Session.Notice("On the third dry day, white stone showed at the bottom of the southern wells.");
             }
             UpdateWaterPatrols(feet);
 
@@ -204,11 +204,11 @@ namespace ShifterGame
         {
             var feet=p.transform.position;
             if(Set(RiverFlowing)) return "";
-            if(CrownNear(feet,CrownLetter,2.0f)) return "F  阅读守水人的信";
+            if(CrownNear(feet,CrownLetter,2.0f)) return "F  Read the waterkeeper's letter";
             string device=RegulatorPrompt(feet);
             if(device!=null) return device;
-            if(!Set(WindlassOpen) && CrownNear(feet,CrownLever,2.35f)) return "F  操作绞盘";
-            if(Set(WardenDown) && CrownNear(feet,CrownOutlet,2.3f)) return "F  操作总闸";
+            if(!Set(WindlassOpen) && CrownNear(feet,CrownLever,2.35f)) return "F  Work the winch";
+            if(Set(WardenDown) && CrownNear(feet,CrownOutlet,2.3f)) return "F  Open the main sluice";
             return "";
         }
 
@@ -219,27 +219,27 @@ namespace ShifterGame
             if(OperateRegulator(feet)) return;
             if(CrownNear(feet,CrownLetter,2.0f))
             {
-                Session.Notice("「陶画记得水从哪里来。老铜轴一旦旋动，总把东邻也带过一齿。」——莉娅");
+                Session.Notice("“The tiles remember where the water came from. Each turn of an old brass shaft moves its eastern neighbor one tooth.”  — Lia");
                 return;
             }
             if(!Set(WindlassOpen) && Set(RootsWoven) && beyondGrille && CrownNear(feet,CrownLever,2.75f))
             {
                 if(!Set(NorthBankSecure))
                 {
-                    Session.Notice("巡队仍守着绞盘。");return;
+                    Session.Notice("The patrol still holds the winch.");return;
                 }
                 crownGrille.transform.parent.gameObject.SetActive(false);
                 chainHandle.localRotation=Quaternion.Euler(55,0,0);
                 Session.Cue("lock",CrownLever);
-                MarkCrown(WindlassOpen,"影栅沉入地面。王庭里的守闸人听见了链响。");
+                MarkCrown(WindlassOpen,"The shadow gate sinks. In the royal court the Sluice Warden hears its chains.");
             }
             if(Set(WardenDown) && !Set(RiverFlowing) && CrownNear(feet,CrownOutlet,3))
             {
-                if (mainVolume!=4) { Session.Notice("手轮咬死。铜浮标还没对准第四道刻痕。"); return; }
+                if (mainVolume!=4) { Session.Notice("The handwheel sticks. The brass float hasn't reached the fourth mark."); return; }
                 outletHandle.localRotation=Quaternion.Euler(72,0,0);
                 royalArt.SetFlow(true); Session.Cue("lock",CrownOutlet);
                 tideTimer=0;
-                MarkCrown(RiverFlowing,"三道闸门依次开启。南城的第一桶水终于打满了。");
+                MarkCrown(RiverFlowing,"The three gates open in turn. The south ward fills its first bucket.");
             }
         }
 
@@ -299,9 +299,9 @@ namespace ShifterGame
                     Deploy(southPatrol,EnemyRole.Lancer,-3.8f,7.65f);
                     Deploy(southPatrol,EnemyRole.Sapper,3.8f,10.5f);
                     Session.Cue("warn",new Vector3(0,0,9));
-                    Session.Notice("城门的卫队听见了钟声。");
+                    Session.Notice("The south gate guards have heard the bell.");
                 }
-                else MarkCrown(CourtSecured,"南门卫队撤下了最后一面旗。");
+                else MarkCrown(CourtSecured,"The south gate guards lower their last banner.");
             }
             if(!Set(RootsWoven) || Set(WindlassOpen) || Set(NorthBankSecure)) return;
             if(!northDeployed && feet.z>=25.2f)
@@ -312,7 +312,7 @@ namespace ShifterGame
                 Deploy(northPatrol,EnemyRole.Archer,3.3f,32.1f);
             }
             if(northDeployed && SquadClear(northPatrol))
-                MarkCrown(NorthBankSecure,"铰链岗的守军已退。");
+                MarkCrown(NorthBankSecure,"The Chain Post garrison has withdrawn.");
         }
 
         void UpdateRoyalDuel(ShifterPlayer player)
@@ -325,20 +325,20 @@ namespace ShifterGame
                 warden=ShifterEnemy.SpawnWarden(new Vector3(0,.08f,50.5f),actions);
                 Deploy(royalEscort,EnemyRole.Lancer,-3.7f,48.6f);
                 nextStrike=Time.time+4.2f;
-                Session.Notice("守闸人拔下了泄压栓。看准地上的红圈再出手。");
+                Session.Notice("The Sluice Warden pulled the pressure pin. Watch the red circles before you strike.");
             }
             if (!reinforcements && warden.Health<=warden.Maximum*.55f)
             {
                 reinforcements=true;
                 Deploy(royalEscort,EnemyRole.Archer,4.25f,53.2f);
                 Deploy(royalEscort,EnemyRole.Sapper,-4.6f,55.4f);
-                Session.Notice("箭廊响起号角，泄压阀开始连跳。");
+                Session.Notice("A horn sounds from the archers' gallery. The relief valves pulse in quick succession.");
             }
             if (!warden.Alive)
             {
                 strikeStart=-1; ShowWarning(false);
                 if (SquadClear(royalEscort))
-                    MarkCrown(WardenDown,"王庭中的兵器声渐渐消失。");
+                    MarkCrown(WardenDown,"The clash of weapons dies away in the royal court.");
                 return;
             }
             if (warden.Frozen || feet.z<39f)

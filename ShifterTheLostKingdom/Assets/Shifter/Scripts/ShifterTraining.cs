@@ -6,9 +6,9 @@ namespace ShifterGame
     {
         const int TrainingOpen = 1 << 6, FirstLesson = 1 << 7, FinalClear = 1 << 12;
         static readonly float[] Threshold = {20.6f,34f,47.5f,61f,76f,90f};
-        static readonly string[] Halls = {"重锤压力房","守灯人回廊","霜轮泵室","根网渡槽","影栅哨站","炉心中庭"};
-        static readonly string[] SkillTask = {"推动铜轨上的配重","用光球照亮金色铭碑","冻结转动的闸轮或近卫","在断槽前生长藤桥","影行穿到蓝绿栅栏背面"};
-        static readonly string[] WeaponTask = {"用石锤命中近卫","用光弹命中射手","用冰剑斩中近卫","用种子藤网命中射手","用回旋镖命中射手"};
+        static readonly string[] Halls = {"Hammer Chamber","Lampkeeper's Walk","Frostwheel Pump Room","Rootspan Canal","Shadowgate Post","Furnace Court"};
+        static readonly string[] SkillTask = {"Push the counterweight along the brass rail","Light the gold inscription with an orb","Freeze the spinning wheel or the guard","Grow a vine bridge across the gap","Shadowstep through the teal grate"};
+        static readonly string[] WeaponTask = {"Hit the guard with the stone hammer","Hit the archer with a light bolt","Strike the guard with the ice blade","Hit the archer with a seed net","Hit the archer with the boomerang"};
         static readonly Vector3 WeightStart = new Vector3(-3.3f,0,25.6f), WeightEnd = new Vector3(-3.3f,0,28.1f);
         static readonly Vector3 LampMark = new Vector3(2.7f,1.15f,40.3f), Brake = new Vector3(3.25f,1.25f,54.6f);
         static readonly Vector3 GardenRoot = new Vector3(0,0,68.3f), GardenFarRoot = new Vector3(0,0,72.54f);
@@ -37,7 +37,7 @@ namespace ShifterGame
         public int ActiveLesson => !IsLegacy && !IsSequel && !Crown && Set(TrainingOpen) ? CompletedLessons : -1;
         public bool LessonSkillDone => skillSeen;
         public bool LessonHitDone => weaponSeen;
-        public string LessonName => ActiveLesson<0 ? "水渠修复所" : Halls[ActiveLesson];
+        public string LessonName => ActiveLesson<0 ? "Canal Workshop" : Halls[ActiveLesson];
         Vector3 TrainingSpawn => new Vector3(0,.1f,Set(FinalClear)?103.4f:Threshold[CompletedLessons]+1.45f);
 
         string TrainingObjective
@@ -45,10 +45,10 @@ namespace ShifterGame
             get
             {
                 int i=CompletedLessons;
-                if(i==5) return Set(FinalClear)?"穿过炉心拱门，按 F 完成教学":"在炉心中庭击败近卫与射手";
+                if(i==5) return Set(FinalClear)?"Pass the furnace arch and press F to finish training":"Defeat the guards and archers in the furnace court";
                 if(!skillSeen)return ShifterPlayer.Names[i]+" · "+SkillTask[i];
                 if(!weaponSeen)return WeaponTask[i];
-                return "击败"+Halls[i]+"的守卫";
+                return "Defeat the guards in "+Halls[i];
             }
         }
 
@@ -56,38 +56,38 @@ namespace ShifterGame
         {
             int i=CompletedLessons;
             if(i==5)
-                return Set(FinalClear)?(Flat(p.transform.position,FinalExit)<2.6f?"F  结束教学":"沿金线前往炉心拱门"):
-                    (p.transform.position.z<91?"穿过最后一道闸门，进入炉心中庭":"自由换形 · 躲开预警后反击");
-            if(p.transform.position.z < Threshold[i]-.15f) return "向前穿过铜环拱门，进入"+Halls[i];
-            if(p.Form!=i) return "长按 Shift，选择 "+ShifterPlayer.Names[i]+"  ·  "+Halls[i];
+                return Set(FinalClear)?(Flat(p.transform.position,FinalExit)<2.6f?"F  Finish training":"Follow the gold line to the furnace arch"):
+                    (p.transform.position.z<91?"Pass the last gate into the furnace court":"Switch forms freely. Dodge the warning marks, then strike.");
+            if(p.transform.position.z < Threshold[i]-.15f) return "Go through the brass arch into "+Halls[i];
+            if(p.Form!=i) return "Hold Shift and choose "+ShifterPlayer.Names[i]+"  ·  "+Halls[i];
             if(!skillSeen)
             {
                 switch(i)
                 {
-                    case 0:return "靠近左侧配重后按 E，石锤可以同时攻击周围敌人";
-                    case 1:return "靠近右侧铭碑，按 E 照亮铭文；瞄准射手后用左键攻击";
-                    case 2:return "右键瞄准近卫或右侧闸轮，按 E 冻结；再挥剑追击";
+                    case 0:return "Press E by the left counterweight. Swing your hammer to hit nearby enemies.";
+                    case 1:return "Press E by the right tablet to light it. Aim at the archer and left-click.";
+                    case 2:return "Aim at the guard or the right wheel with RMB. Press E to freeze, then strike.";
                     case 3:return p.transform.position.z>=71.9f
-                        ? "脚下是北岸根结 · 走近两根绿芽间的圆环，按 E 搭桥"
-                        : "走近南岸两根绿芽间的圆环，按 E 搭藤桥";
-                    default:return "走到蓝绿栅栏前按 E，再向前穿过去；影行结束后投镖";
+                        ? "North bank: stand in the ring between the green shoots and press E."
+                        : "South bank: stand in the ring between the green shoots and press E.";
+                    default:return "Press E at the teal grate and step through. Throw when Shadowstep ends.";
                 }
             }
-            return !weaponSeen?WeaponTask[i]+"  ·  左键短按或蓄力后松开":"击败守卫后会自动保存并开启下一扇门";
+            return !weaponSeen?WeaponTask[i]+"  ·  Tap LMB or hold and release to charge":"Defeat the guards to save your progress and open the next gate";
         }
 
         public void RecordWeaponHit(int attackingForm, ShifterEnemy target)
         {
             if (IsLegacy || IsSequel || Crown || weaponSeen || !target || target!=trainee || ActiveLesson!=attackingForm) return;
             weaponSeen=true;
-            Session.Notice(ShifterPlayer.Names[attackingForm]+" · 武器命中已记录");
+            Session.Notice(ShifterPlayer.Names[attackingForm]+" · Weapon hit confirmed");
         }
         void SkillMastered()
         {
             if (skillSeen) return;
             skillSeen=true;
             Session.Cue("sigil",Session.Player.transform.position);
-            Session.Notice(ShifterPlayer.Names[ActiveLesson]+" · 技能练习完成");
+            Session.Notice(ShifterPlayer.Names[ActiveLesson]+" · Skill trial complete");
         }
         GameObject Grate(string name,Vector3 center,float width,bool shadow)
         {
@@ -168,7 +168,7 @@ namespace ShifterGame
             if(form==0)
             {
                 if(lesson!=0 || skillSeen || weightMotion>=0 || Flat(feet,WeightStart)>2.9f)
-                {Session.Notice(lesson==0?"走近左侧铜轨上的配重":"附近没有可推动的配重");return false;}
+                {Session.Notice(lesson==0?"Approach the counterweight on the left rail":"No counterweight within reach");return false;}
                 weightMotion=0;Session.Cue("push",weight.position);return true;
             }
             if(form==3)
@@ -176,7 +176,7 @@ namespace ShifterGame
                 bool nearSouth=Flat(feet,GardenRoot)<=3.15f && feet.z<69.2f;
                 bool nearNorth=Flat(feet,GardenFarRoot)<=3.15f && feet.z>71.9f;
                 if(lesson!=3 || skillSeen || vineMotion>=0 || (!nearSouth && !nearNorth))
-                {Session.Notice(lesson==3?"靠近本岸两根绿芽之间的圆环":"附近没有可生长的锚点");return false;}
+                {Session.Notice(lesson==3?"Stand in the ring between the two shoots on this bank":"No growing point within reach");return false;}
                 vineFromFarBank=nearNorth;
                 vineMotion=0;GrowSpan(.015f);tendrils.gameObject.SetActive(true);
                 tendrilSurface.enabled=false;Session.Cue("grow",tendrils.position);return true;
@@ -202,10 +202,10 @@ namespace ShifterGame
                     finalStarted=true;
                     finalGuard=ShifterEnemy.Spawn(new Vector3(-1.7f,.08f,96.4f),false,actions);
                     finalArcher=ShifterEnemy.Spawn(new Vector3(2.75f,.08f,101f),true,actions);
-                    Session.Notice("炉心中庭 · 击败近卫与射手");
+                    Session.Notice("Furnace Court · Defeat the guards and archers");
                 }
                 if(finalStarted && !Set(FinalClear) && !finalGuard.Alive && !finalArcher.Alive)
-                {Remember(FinalClear);Session.Cue("lock",FinalExit);Session.Notice("炉心之门已点亮 · 从北侧拱门离开");}
+                {Remember(FinalClear);Session.Cue("lock",FinalExit);Session.Notice("The furnace gate is lit. Leave through the north arch.");}
                 return;
             }
             if(!trainee && pos.z>Threshold[i]-.15f && pos.z<Threshold[i+1]+1f)
@@ -223,12 +223,12 @@ namespace ShifterGame
                 weaponSeen=skillSeen=false;phaseEntry=false;
                 Remember(FirstLesson<<i);RefreshTrainingGates();
                 Session.Cue("lock",new Vector3(0,0,Threshold[i+1]));
-                Session.Notice(Halls[i]+"完成 · "+(i==4?"进入炉心中庭":Halls[i+1]+"已开启"));
+                Session.Notice(Halls[i]+" clear · "+(i==4?"Enter the Furnace Court":Halls[i+1]+" unlocked"));
             }
             else if(!weaponSeen)
             {
                 RemoveEnemy(ref trainee);
-                Session.Notice("以 "+ShifterPlayer.Names[i]+" 的左键武器命中新的训练守卫");
+                Session.Notice("Use "+ShifterPlayer.Names[i]+"'s basic attack to hit the new training guard");
             }
         }
         void GrowSpan(float fraction)

@@ -26,27 +26,27 @@ namespace ShifterGame
         int District => LegacyChapter-4;
         partial void BuildLaterArchitecture();
         static readonly string[,] DistrictPlaces={
-            {"灰轨车场","冷凝泵房","升炉绞盘","炉心广场"},
-            {"授粉暖房","三畦雨廊","迁苗长廊","琥珀花庭"},
-            {"量水公所","封卷水牢","证词书库","深潮审判厅"},
-            {"三城配流台","曙灯御道","废令议席","无王之庭"}};
+            {"Ashrail Yard","Condenser House","Furnace Lift","Furnace Square"},
+            {"Pollination House","Three-Bed Rain Gallery","Seedling Walk","Amber Court"},
+            {"Water Office","Sealed Vault","Witness Library","Deep Tide Court"},
+            {"Three-City Junction","Lantern Way","Council Seats","The Empty Court"}};
         static readonly string[,] DistrictTasks={
-            {"让矿车把煤送到矿工的支线","让冷水穿过泄压炉管","把炉心升降机锁在接驳高度","截断督炉官的抽热脉冲","把炉火交还街坊"},
-            {"让隔开的两株母本结出新种","为两侧向阳畦供水","把幼苗沿两座暖灯送至避风土床","击退护园的琥珀宿主","释放第一批公种"},
-            {"从五斗水柜量出四斗压舱水","取出水牢后的封存蜡印","按年代在证词台合卷","击败深潮典守","解封居民用水记录"},
-            {"把三条王室支线分给各区","护送曙灯舟通过御道","让影印与日印共同废除独占令","推翻王座的最后命令","把命令机交给四区议席"}};
+            {"Divert the coal cart onto the miners' branch line","Send cold water through the pressure pipes","Lock the furnace lift level with the landing","Stop the overseer's heat siphon","Return the furnace heat to the neighborhood"},
+            {"Cross-pollinate the two parent plants","Water the sunlit beds on both sides","Carry the seedling past both lamps to the sheltered bed","Drive back the Amber Host","Release the first batch of community seeds"},
+            {"Measure four units of ballast in the five-unit tank","Recover the wax seal behind the flooded grate","Bind the witness records in date order","Defeat the Deep Tide Keeper","Unseal the residents' water records"},
+            {"Divert the three royal lines to the districts","Escort the lantern skiff along the royal way","Use the shadow and sun seals to repeal the monopoly","Overturn the throne's final order","Turn the command engine over to the district council"}};
         static readonly string[,] StoryNotes={
-            {"记工册：村炉停了三天，王炉却从没停。双岔标记是矿工用的回车线。","值班记录：要给炉膛送冷水，先松西边的蒸汽闸，再让东边的冷凝齿结霜。","老绞手刻下两道白纹。表针穿过白纹中间时，车厢就与矿台齐平。"},
-            {"园艺师的两株母本原本共用一群蜂。先让蜜母开花，把花粉送给另一株，再温醒种壳。","两端床石刻着太阳，中间是月亮。每只雨阀会连带相邻花床。","苗匣上刻着搬运路线：先琥珀灯，再翡翠灯，最后才是湿土。"},
-            {"两只柜分别容三斗、五斗。转接阀会一直送水，直到一端满或另一端空。北闸铭牌刻着四斗。","押卷人只有影子能过栅。栅背密封，不会浸坏蜡印。","同一户人家先在旱年登过水册，后来才收到王室禁令。开战的传单来自另一座城。"},
-            {"三座旁路还刻着居民的徽章：矿锤、叶脉与潮冰。有人把这些徽章从王室账本上擦掉了。","曙灯舟只认护送人的影子。船中四盏灯曾分别点在不同的街坊。","西席留着无主的影印，东席映着晨光。两边都有见证人，议席才许公开法令。"}};
+            {"Shift log: The village furnace has been cold for three days. The royal one never stopped. The double fork marks the miners' return track.","Duty log: To cool the furnace, release the west steam valve, then frost the east condenser gear.","The old winchman cut two white lines. When the needle passes between them, the cage is level with the landing."},
+            {"One swarm used to serve both plants. Open the honey bloom, carry its pollen to the other plant, then warm the seed case.","The end beds bear suns, the middle one a moon. Each rain valve also shifts the neighboring bed.","The seed crate shows the route: amber lamp, then jade lamp, then damp soil."},
+            {"The tanks hold three and five units. The transfer valve runs until one is full or the other empty. The north gate is marked four.","Only the clerk's shadow could pass the grate. The compartment behind it kept the wax seal dry.","One family registered in the drought before the royal ban arrived. The war leaflet came from a different city."},
+            {"The bypasses still bear the miners' hammer, the gardeners' leaf and the waterkeepers' ice. Someone erased all three from the royal ledger.","The dawn skiff follows its escort's shadow. Its four lamps once stood in four different neighborhoods.","The west seat holds a shadow seal. The east reflects dawn. Both need witnesses before the council can publish a decree."}};
         static readonly string[,] DistrictEvents={
-            {"第一列煤车驶向工棚。车箱侧面还有被红漆盖过的街区名称。","炉管里流出清水。账上的“矿石”原来包括工棚里每个人的体温。","升降机停在炉心层。督炉官摘下遮面铁罩，里面只有一道取热命令。","居民点着自己的灶火，烟道的余热指向荆棘温室。"},
-            {"花房的两株母本重新结籽。花萼上的封蜡和黑冠的齿痕一样。","灌溉槽第一次流向两侧菜畦。账本却把这笔用水登记成王室损耗。","新苗在湿土里展开。土层下面藏着一册被水打湿的取种名单。","风把公种送过温室的玻璃顶。种票上的旧印章来自潮下档案馆。"},
-            {"四斗水使浮柜升到门槛，柜底露出一排被刮掉的住址。","黑冠在蜡印面前低了下去。它一直把居民的签名当成自愿供水。","两页证词对上年份。重新装订的账册写明：四区从未把水权送给王座。","居民找到各自的名字。四区带着原件，一起走上通往王座的御道。"},
-            {"各区的水轮同时脱开王轴。王座第一次失去它赖以运转的回声。","曙灯舟靠岸，矿工、花匠、档案员各自点起议席前的灯。","独占令的两枚印记同时失效。王座机械仍要执行最后一道守卫命令。","王冠被拆成四枚公开的水钥。清晨，各区自己决定第一道闸何时开启。"}};
-        static readonly string[] FinalFoes={"督炉官·赤髓","琥珀宿主","深潮典守","无面摄政机"};
-        static readonly string[] ReturnActs={"F  交还炉心阀柄","F  打开公种荚","F  解封城民账册","F  废印并交还水钥"};
+            {"The first coal cart rolls toward the workers' sheds. Beneath the red paint you can still make out a district name.","Clean water runs through the furnace pipes. The ledger's entry for ore counted the body heat of every worker.","The lift stops at the furnace. The overseer lifts his iron mask. Inside it is a single order to draw heat.","Residents light their own stoves. Spare heat in the flue runs toward Thorn Glasshouse."},
+            {"Both parent plants set seed again. The wax on the calyx bears the teeth of the Black Crown.","Water reaches both vegetable beds for the first time. The ledger records it as a royal loss.","The seedling opens in damp earth. Beneath the soil lies a sodden list of families whose seeds were taken.","Wind carries the community seeds over the glass roof. The old stamp on the seed tickets belongs to the Drowned Archive."},
+            {"Four units of ballast lift the cabinet to the sill. Scraped-off addresses line its base.","The Black Crown bows before the wax seal. It has counted the residents' signatures as consent to give up their water.","The years on the two pages match. The rebound ledger makes it plain: the four districts never surrendered their water rights.","Residents find their names. The four districts take the originals up the royal way together."},
+            {"The districts' wheels disengage from the royal shaft. For the first time the throne loses the echo that kept it moving.","The lantern skiff docks. Miners, gardeners and archivists light the lamps before their council seats.","Both seals on the monopoly lapse. The throne's machinery still has one last order to defend itself.","The crown becomes four water keys, held in public trust. At dawn each district decides when to open its first gate."}};
+        static readonly string[] FinalFoes={"Redmarrow, Furnace Overseer","Amber Host","Deep Tide Keeper","Faceless Regent"};
+        static readonly string[] ReturnActs={"F  Return the furnace valve handle","F  Open the community seedpod","F  Unseal the residents' ledger","F  Break the seal and return the water keys"};
         const int CrownOut=64, CivicChoice=128;
         readonly int[] localRule=new int[3];
         readonly GameObject[] supplyGates=new GameObject[3];
@@ -65,7 +65,7 @@ namespace ShifterGame
         string LegacyArea=>DistrictPlaces[District,StreetStage];
         string LegacyBossName=>FinalFoes[District];
         string LegacyObjective=>Set(CrownOut)?DistrictTasks[District,4]:
-            StreetStage<3 && Set(Mechanism(StreetStage))?"解围 · "+DistrictPlaces[District,StreetStage]:DistrictTasks[District,StreetStage];
+            StreetStage<3 && Set(Mechanism(StreetStage))?"Break the siege at "+DistrictPlaces[District,StreetStage]:DistrictTasks[District,StreetStage];
         Vector3 LegacyCheckpoint=>P(0,.13f,Set(CrownOut)?69:StreetStage==3?52.2f:StreetStage==2?35.2f:StreetStage==1?14.4f:-10);
         int LegacyMechanismSave=>(1<<27)|localRule[0]|(localRule[1]<<8)|(localRule[2]<<16);
         int fightingStreet=-1,bossPhase,groundPattern;
@@ -144,7 +144,7 @@ namespace ShifterGame
             if(Set(CrownOut) && Beside(p,ReturnAltar,2.6f))return ReturnActs[District];
             int s=StreetStage;
             if(s==3)return "";
-            if(Beside(p,BookAt(s)))return "F  阅读街坊留下的记录";
+            if(Beside(p,BookAt(s)))return "F  Read the residents' notes";
             int at=FindStation(s,p,2.12f);
             return at>=0 && !Set(Mechanism(s))?stations[s,at].label:"";
         }

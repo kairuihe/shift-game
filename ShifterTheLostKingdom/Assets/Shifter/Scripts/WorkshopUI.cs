@@ -9,14 +9,15 @@ namespace ShifterGame
         readonly Color paper = new Color(.98f,.94f,.83f);
         readonly Color muted = new Color(.77f,.81f,.76f);
         readonly Color brass = new Color(.94f,.70f,.39f);
-        readonly string[] roles = {"岩石重装","光系法师","冰霜剑士","植物投手","暗影忍者"};
-        readonly string[] skills = {"磐石推进","引路之光","霜束","繁枝筑路","影行"};
-        readonly string[] actions = {"石锤横扫，蓄力震地","杖尖射击，蓄力光球","快速剑斩，蓄力霜刃","抛出藤网，蓄力扩大范围","去回两段飞镖，满蓄追镖"};
-        readonly string[] details = {"在金色导轨旁推动石块，铺平过渠的路。","召唤光球照亮刻印，换形后光球仍会跟随。","朝前方放出霜束，可冻结敌人或闸轮。","使维修锚点长出藤梯，按 F 进梯。","化为暗影，加速并穿越检修栅栏。"};
+        readonly string[] roles = {"Stone Vanguard","Light Mage","Frost Duelist","Vine Slinger","Shadow Striker"};
+        readonly string[] skills = {"Stone Push","Guiding Light","Frost Jet","Vineweave","Shadowstep"};
+        readonly string[] actions = {"Sweep with the hammer. Charge to shake the ground.","Fire a light bolt. Charge to cast a light orb.","Slash with the sword. Charge to unleash a frost blade.","Throw a vine net. Charge to widen its reach.","Hit on the throw and return. Fully charge for a follow-up."};
+        readonly string[] details = {"Push a stone along the gold rails to make a crossing.","Summon an orb to reveal inscriptions. It stays with you when you shift.","Fire a jet of frost to freeze enemies or sluice wheels.","Grow a vine ladder at a maintenance anchor. Press F to climb.","Turn to shadow to move faster and slip through maintenance grates."};
         Texture2D cover, titleShade, chapterArt;
         readonly Texture2D[] portraits = new Texture2D[5];
         Font font, serif;
         GUIStyle label;
+        readonly GUIContent textContent = new GUIContent();
         float w,h;
         ShifterSession S => ShifterSession.I;
         void Awake()
@@ -51,15 +52,15 @@ namespace ShifterGame
                 case ScreenState.Prologue: Prologue(); break;
                 case ScreenState.Playing: Hud(); break;
                 case ScreenState.Wheel: Wheel(); break;
-                case ScreenState.Pause: Dialog("暂停",ShifterSession.ChapterNames[S.Chapter],false); break;
-                case ScreenState.Defeat: Dialog("印记熄灭","从最近检查点重试，五种形态的生命将恢复。",false); break;
+                case ScreenState.Pause: Dialog("Paused",ShifterSession.ChapterNames[S.Chapter],false); break;
+                case ScreenState.Defeat: Dialog("Sigil Extinguished","Retry from your last checkpoint with all five forms at full health.",false); break;
                 case ScreenState.Complete:
                     if(S.IsCampaign)
                     {
                         var end=ShifterChronicle.Chapters[S.Chapter];
                         Dialog(end.EndTitle,end.EndText,true);
                     }
-                    else Dialog("五相试炼完成","烬炉工坊的试炼已经结束。王城的引水渠正等着你。",true);
+                    else Dialog("Fivefold Trials Complete","Your training is complete. The royal aqueduct awaits.",true);
                     break;
                 case ScreenState.Settings: SettingsPanel(); break;
             }
@@ -74,7 +75,10 @@ namespace ShifterGame
             label.font=title && serif ? serif : font;
             label.fontSize=size; label.alignment=align; label.fontStyle=FontStyle.Normal;
             label.normal.textColor=color;
-            GUI.Label(r,s,label);
+            textContent.text=s;
+            while (label.fontSize>12 && label.CalcHeight(textContent,r.width)>r.height)
+                label.fontSize--;
+            GUI.Label(r,textContent,label);
         }
         bool Button(Rect r,string s,bool hot=false,bool enabled=true)
         {
@@ -90,21 +94,21 @@ namespace ShifterGame
             GUI.DrawTexture(new Rect(0,0,w*.66f,h),titleShade);
             float x=w*.072f, y=h*.13f;
             Fill(new Rect(x,y,54,3),brass);
-            Text(new Rect(x,y+14,400,26),"失 落 王 国    /    七 章 战 役",17,brass);
+            Text(new Rect(x,y+14,480,26),"THE SEVEN-CHAPTER CAMPAIGN",17,brass);
             Text(new Rect(x-3,y+44,510,84),"Shifter:",73,paper,TextAnchor.MiddleLeft,true);
             Text(new Rect(x,y+119,510,48),"The Lost Kingdom",39,paper,TextAnchor.MiddleLeft,true);
             float by=y+190;
-            if(Button(new Rect(x,by,270,44),(S.CanContinueCampaign?"继续 · ":"进入 · ")+ShifterSession.ChapterNames[S.ContinueChapter],true)) S.StartChapter(S.ContinueChapter,S.CanContinueCampaign);
-            if(Button(new Rect(x,by+52,270,38),"进入教学 · 余烬修复所")) S.StartTutorial(false);
-            if(S.CanContinue && Button(new Rect(x,by+97,270,36),"继续教学检查点")) S.StartTutorial(true);
+            if(Button(new Rect(x,by,270,44),(S.CanContinueCampaign?"Continue · ":"Enter · ")+ShifterSession.ChapterNames[S.ContinueChapter],true)) S.StartChapter(S.ContinueChapter,S.CanContinueCampaign);
+            if(Button(new Rect(x,by+52,270,38),"Tutorial · Ember Workshop")) S.StartTutorial(false);
+            if(S.CanContinue && Button(new Rect(x,by+97,270,36),"Resume Tutorial")) S.StartTutorial(true);
             float chapterY = by+(S.CanContinue?141:97);
-            if(Button(new Rect(x,chapterY,270,36),"章节选择")) S.ShowChapters();
+            if(Button(new Rect(x,chapterY,270,36),"Chapter Select")) S.ShowChapters();
             float settingsY = chapterY+43;
 #if UNITY_WEBGL && !UNITY_EDITOR
-            if(Button(new Rect(x,settingsY,270,36),"设置")) S.Settings();
+            if(Button(new Rect(x,settingsY,270,36),"Settings")) S.Settings();
 #else
-            if(Button(new Rect(x,settingsY,131,36),"设置")) S.Settings();
-            if(Button(new Rect(x+139,settingsY,131,36),"退出")) Quit();
+            if(Button(new Rect(x,settingsY,131,36),"Settings")) S.Settings();
+            if(Button(new Rect(x+139,settingsY,131,36),"Quit")) Quit();
 #endif
         }
         void ChapterMenu()
@@ -112,16 +116,16 @@ namespace ShifterGame
             Fill(new Rect(0,0,w,h),ink);
             const float width=780;
             float x=(w-width)*.5f,y=(h-400)*.5f;
-            Text(new Rect(x,y,width,49),"章节选择",34,paper);
+            Text(new Rect(x,y,width,49),"Chapter Select",34,paper);
             for(int i=1;i<=ShifterSession.LastChapter;i++)
             {
                 int column=(i-1)%2,row=(i-1)/2;
-                string name="第 "+i+" 章    "+ShifterSession.ChapterNames[i];
-                if(i>S.UnlockedChapter)name+="    ·    未解锁";
+                string name="Chapter "+i+"    ·    "+ShifterSession.ChapterNames[i];
+                if(i>S.UnlockedChapter)name+="    ·    Locked";
                 if(Button(new Rect(x+column*395,y+66+row*58,381,48),name,i==S.ContinueChapter,i<=S.UnlockedChapter))
                     S.StartChapter(i,true);
             }
-            if(Button(new Rect(x,y+319,230,44),"返回标题"))S.CloseChapters();
+            if(Button(new Rect(x,y+319,230,44),"Title Screen"))S.CloseChapters();
         }
         void Prologue()
         {
@@ -135,14 +139,14 @@ namespace ShifterGame
             if(chapterArt)GUI.DrawTexture(new Rect(x,y,picture,height),chapterArt,ScaleMode.ScaleAndCrop);
             Fill(new Rect(x+picture-3,y,6,height),carbon);
             float left=x+picture+32, body=width-picture-64;
-            Text(new Rect(left,y+24,body,26),"第 "+S.Chapter+" 章     /     "+ShifterSession.ChapterNames[S.Chapter],17,umber);
+            Text(new Rect(left,y+24,body,26),"Chapter "+S.Chapter+"     /     "+ShifterSession.ChapterNames[S.Chapter],17,umber);
             Text(new Rect(left,y+65,body,61),entry.Heading,38,carbon);
             Text(new Rect(left,y+133,body,29),entry.Place,16,umber);
             Fill(new Rect(left,y+174,body,2),carbon);
-            Text(new Rect(left,y+186,body,125),entry.Scene,19,carbon,TextAnchor.UpperLeft);
+            Text(new Rect(left,y+186,body,133),entry.Scene,19,carbon,TextAnchor.UpperLeft);
             Text(new Rect(left,y+326,body,25),entry.Speaker,15,umber);
             Text(new Rect(left,y+357,body,78),entry.Testimony,18,carbon,TextAnchor.UpperLeft);
-            if(Button(new Rect(left,y+height-72,body,46),"继续    /    Enter",true)) S.LeavePrologue();
+            if(Button(new Rect(left,y+height-72,body,46),"Continue    /    Enter",true)) S.LeavePrologue();
         }
         void Portrait(Rect r,int i)
         {
@@ -188,9 +192,9 @@ namespace ShifterGame
                 float sec=Mathf.Max(0,p.ReadyAt[f]-Time.time);
                 Fill(new Rect(18,h-104,156,49),ink);
                 Text(new Rect(29,h-102,135,25),"E  ·  "+skills[f],16,c);
-                string state=sec<=0?"已就绪":sec.ToString("0.0")+" 秒";
-                if(p.ShadowLeft>0) state+="  /  影行 "+p.ShadowLeft.ToString("0");
-                else if(p.LightLeft>0) state+="  /  照明 "+p.LightLeft.ToString("0");
+                string state=sec<=0?"Ready":sec.ToString("0.0")+"s";
+                if(p.ShadowLeft>0) state+="  /  Shadow "+p.ShadowLeft.ToString("0");
+                else if(p.LightLeft>0) state+="  /  Light "+p.LightLeft.ToString("0");
                 Text(new Rect(29,h-79,141,19),state,12,muted);
                 if(p.Charging)
                 {
@@ -201,8 +205,8 @@ namespace ShifterGame
             }
             if(S.IsCampaign) return;
             Fill(new Rect(0,h-36,w,36),new Color(.025f,.05f,.058f,.93f));
-            string controls=S.HasSigil?"WASD 移动     空格 跳跃     左键 攻击 / 蓄力     右键 瞄准     Shift 换形 / 长按选牌     E 技能     F 交互     Esc 暂停"
-                :"WASD 移动      空格 跳跃      F 交互      Esc 暂停";
+            string controls=S.HasSigil?"WASD Move    Space Jump    LMB Attack / Charge    RMB Aim    Shift Tap / Hold to Choose    E Ability    F Interact    Esc Pause"
+                :"WASD  Move      Space  Jump      F  Interact      Esc  Pause";
             Text(new Rect(12,h-35,w-24,32),controls,14,muted,TextAnchor.MiddleCenter);
         }
         void ObjectivePanel()
@@ -236,12 +240,12 @@ namespace ShifterGame
             Color accent=training?ShifterPlayer.Colors[lesson]:brass;
             Fill(new Rect(x,15,4,height),accent);
             string head=training ? (lesson+1)+" / 5    "+ShifterPlayer.Names[lesson]+"   ·   "+level.LessonName :
-                lesson==5 ? "烬炉工坊   /   最终演练" : "余 烬 修 复 所";
+                lesson==5 ? "Ember Workshop   /   Final Trial" : "EMBER WORKSHOP";
             Text(new Rect(x+15,20,width-27,24),head,14,accent);
             Text(new Rect(x+15,44,width-28,43),level.Objective,15,paper);
             if(!training)return;
-            Text(new Rect(x+16,91,140,18),level.LessonSkillDone?"技能  ·  已完成":"技能  ·  练习中",12,level.LessonSkillDone?accent:muted);
-            Text(new Rect(x+155,91,163,18),level.LessonHitDone?"武器命中  ·  已完成":"武器命中  ·  练习中",12,level.LessonHitDone?accent:muted);
+            Text(new Rect(x+16,91,140,18),level.LessonSkillDone?"Ability · Complete":"Ability · In progress",12,level.LessonSkillDone?accent:muted);
+            Text(new Rect(x+155,91,163,18),level.LessonHitDone?"Weapon hit · Complete":"Weapon hit · In progress",12,level.LessonHitDone?accent:muted);
             for(int i=0;i<5;i++)
             {
                 float segment=(width-44)/5;
@@ -257,8 +261,8 @@ namespace ShifterGame
         {
             Fill(new Rect(0,0,w,h),new Color(.025f,.047f,.052f,.90f));
             float top=h*.5f-185, left=w*.5f-490;
-            Text(new Rect(left,top-58,700,47),"选择形态",32,paper);
-            Text(new Rect(left,top-12,960,30),"移动鼠标或使用方向键选牌，松开 Shift 确认。也可按 1–5 直接选择。",15,muted);
+            Text(new Rect(left,top-58,700,47),"Choose Your Form",32,paper);
+            Text(new Rect(left,top-12,960,30),"Use the mouse or arrow keys to select a hero. Release Shift to confirm, or press 1–5 to choose directly.",15,muted);
             for(int i=0;i<5;i++)
             {
                 Rect r=new Rect(left+i*198,top+45,184,245);
@@ -272,7 +276,7 @@ namespace ShifterGame
                 Text(new Rect(r.x+12,r.y+154,r.width-24,34),ShifterPlayer.Names[i],25,paper,TextAnchor.MiddleLeft,true);
                 Text(new Rect(r.x+12,r.y+189,r.width-24,23),roles[i]+"  ·  "+Mathf.CeilToInt(S.Player.Health[i])+" HP",14,muted);
                 float sec=Mathf.Max(0,S.Player.ReadyAt[i]-Time.time);
-                Text(new Rect(r.x+12,r.y+214,r.width-24,24),sec<=0?"E  已就绪":"E  "+sec.ToString("0.0")+" 秒",13,c);
+                Text(new Rect(r.x+12,r.y+214,r.width-24,24),sec<=0?"E  Ready":"E  "+sec.ToString("0.0")+"s",13,c);
                 if(GUI.Button(r,GUIContent.none,GUIStyle.none)){S.Choose(i);return;}
             }
             int f=S.WheelChoice;
@@ -290,38 +294,38 @@ namespace ShifterGame
             Text(new Rect(x+30,y+122,410,complete?96:41),description,16,muted,TextAnchor.UpperLeft);
             if (S.ScreenMode==ScreenState.Pause)
             {
-                if(Button(new Rect(x+30,y+180,190,43),"继续游戏",true)) S.Resume();
-                if(Button(new Rect(x+237,y+180,190,43),"设置")) S.Settings();
-                Text(new Rect(x+30,y+283,407,33),"WASD 移动   Shift 换形   左键攻击   E 技能   F 交互",13,muted);
+                if(Button(new Rect(x+30,y+180,190,43),"Resume",true)) S.Resume();
+                if(Button(new Rect(x+237,y+180,190,43),"Settings")) S.Settings();
+                Text(new Rect(x+30,y+283,407,33),"WASD Move   Shift Change form   LMB Attack   E Ability   F Interact",13,muted);
                 if(S.IsCampaign)
                 {
-                    if(Button(new Rect(x+30,y+236,190,43),"重看本章序幕"))S.ReadPrologueAgain();
-                    if(Button(new Rect(x+237,y+236,190,43),"返回标题"))S.ToTitle();
+                    if(Button(new Rect(x+30,y+236,190,43),"Revisit Prologue"))S.ReadPrologueAgain();
+                    if(Button(new Rect(x+237,y+236,190,43),"Title Screen"))S.ToTitle();
                 }
-                else if(Button(new Rect(x+30,y+236,397,43),"返回标题")) S.ToTitle();
+                else if(Button(new Rect(x+30,y+236,397,43),"Title Screen")) S.ToTitle();
             }
             else if(complete)
             {
-                if(Button(new Rect(x+30,y+233,397,43),S.Chapter==ShifterSession.LastChapter?"返回标题":"前往 · "+ShifterSession.ChapterNames[Mathf.Min(ShifterSession.LastChapter,S.Chapter+1)],true))
+                if(Button(new Rect(x+30,y+233,397,43),S.Chapter==ShifterSession.LastChapter?"Title Screen":"Next · "+ShifterSession.ChapterNames[Mathf.Min(ShifterSession.LastChapter,S.Chapter+1)],true))
                 { S.AdvanceChapter(); }
-                if(Button(new Rect(x+30,y+290,397,43),S.IsCampaign?"再次挑战本章":"返回标题"))
+                if(Button(new Rect(x+30,y+290,397,43),S.IsCampaign?"Replay Chapter":"Title Screen"))
                 { if(S.IsCampaign) S.StartChapter(S.Chapter,false); else S.ToTitle(); }
             }
             else
             {
-                if(Button(new Rect(x+30,y+180,397,43),"从检查点重试",true)) S.Retry();
-                if(Button(new Rect(x+30,y+236,397,43),"返回标题")) S.ToTitle();
+                if(Button(new Rect(x+30,y+180,397,43),"Retry from Checkpoint",true)) S.Retry();
+                if(Button(new Rect(x+30,y+236,397,43),"Title Screen")) S.ToTitle();
             }
         }
         void SettingsPanel()
         {
             Fill(new Rect(0,0,w,h),ink);
             float x=(w-436)*.5f,y=(h-335)*.5f;
-            Text(new Rect(x,y,436,50),"声音设置",34,paper);
-            ShifterSession.Master=Slider("主音量",ShifterSession.Master,x,y+72);
-            ShifterSession.Music=Slider("音乐",ShifterSession.Music,x,y+124);
-            ShifterSession.Effects=Slider("音效",ShifterSession.Effects,x,y+176);
-            if(Button(new Rect(x,y+254,436,43),"保存并返回",true)) S.CloseSettings();
+            Text(new Rect(x,y,436,50),"Audio Settings",34,paper);
+            ShifterSession.Master=Slider("Master",ShifterSession.Master,x,y+72);
+            ShifterSession.Music=Slider("Music",ShifterSession.Music,x,y+124);
+            ShifterSession.Effects=Slider("Effects",ShifterSession.Effects,x,y+176);
+            if(Button(new Rect(x,y+254,436,43),"Save and Return",true)) S.CloseSettings();
         }
         float Slider(string s,float v,float x,float y)
         {

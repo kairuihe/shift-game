@@ -14,15 +14,15 @@ namespace ShifterGame
         readonly List<ShifterEnemy> annexSoldiers=new List<ShifterEnemy>();
         public bool AnnexActive => annexStage>0;
         public int AnnexSave => annexStage | (annexCode<<3) | (convoyMark<<8) | (annexWaveWon?1<<12:0);
-        public string AnnexArea => annexChapter==1?"下城药巷":annexChapter==2?"遇难者外港":"底片工坊";
+        public string AnnexArea => annexChapter==1?"Apothecary Lane":annexChapter==2?"Castaway Harbor":"The Darkroom";
         public string AnnexObjective
         {
             get
             {
-                if(annexStage==1)return annexChapter==1?"到水车旁找药房学徒":annexChapter==2?"在避风棚听领港员说话":"在暗房门前寻找制图师";
-                if(annexChapter==1)return annexStage==2?"护送水车到街口，移开塌架":annexStage==3?"护送水车穿过征收队，到达药房":"将第一桶渠水交给阿汀";
-                if(annexChapter==2)return annexStage==2?"在两盏港灯间应答救生艇的呼号":annexStage==3?"守住登船口，接回失踪的船工":"护送船工，把星图放回海图桌";
-                return annexStage==2?"让两块熏黑的底片显影":annexStage==3?"在两座印台复原地下管线的方向":"把揭下的维修图交给维恩";
+                if(annexStage==1)return annexChapter==1?"Meet the apothecary's apprentice by the water cart":annexChapter==2?"Hear the harbor pilot out at the storm shelter":"Find the mapmaker outside the darkroom";
+                if(annexChapter==1)return annexStage==2?"Escort the water cart to the corner and clear the wreckage":annexStage==3?"Get the cart past the levy patrol and to the apothecary":"Deliver the first bucket of water to Atin";
+                if(annexChapter==2)return annexStage==2?"Answer the lifeboat's signal with the two harbor lights":annexStage==3?"Hold the landing and bring the missing sailor ashore":"Escort the sailor to the chart table and unfold her star chart";
+                return annexStage==2?"Expose both blackened glass plates":annexStage==3?"Set the two printing dials to match the buried pipes":"Give the recovered maintenance plan to Venn";
             }
         }
         static Vector3 AtAnnex(float x,float z) => AnnexOrigin+new Vector3(x,.12f,z);
@@ -114,14 +114,14 @@ namespace ShifterGame
             bool client=NearAnnex(feet,-2,2),gate=NearAnnex(feet,0,24,3.0f),exit=NearAnnex(feet,1.7f,51);
             bool left=NearAnnex(feet,-3.4f,annexStage==3?34:18),right=NearAnnex(feet,3.4f,annexStage==3?34:18);
             Prompt="";
-            if(annexStage==1 && client)Prompt="F   交谈";
-            else if(annexStage==2 && annexChapter==1 && gate)Prompt="塌落的车架   ·   岩石重装可以撬动它";
-            else if(annexChapter==2 && annexStage==2 && (left||right))Prompt="F   拉动灯闸";
-            else if(annexChapter==3 && annexStage==2 && (left||right))Prompt="熏黑的玻璃   ·   遇光显影";
-            else if(annexChapter==3 && annexStage==3 && (left||right))Prompt="F   转动印台";
-            else if(annexChapter==2 && annexStage==3 && NearAnnex(feet,5.35f,34,3))Prompt="F   接船工上岸";
-            else if(annexChapter==1 && annexStage==3 && exit)Prompt="F   接上药房水管";
-            else if(annexStage==4 && exit)Prompt=annexChapter==1?"F   盛起清水":annexChapter==2?"F   展开船工的星图":"F   交出维修图";
+            if(annexStage==1 && client)Prompt="F   Talk";
+            else if(annexStage==2 && annexChapter==1 && gate)Prompt="Wrecked cart frame  ·  Stone can lever it free";
+            else if(annexChapter==2 && annexStage==2 && (left||right))Prompt="F   Pull the signal lever";
+            else if(annexChapter==3 && annexStage==2 && (left||right))Prompt="Blackened glass  ·  Light reveals the image";
+            else if(annexChapter==3 && annexStage==3 && (left||right))Prompt="F   Turn the printing dial";
+            else if(annexChapter==2 && annexStage==3 && NearAnnex(feet,5.35f,34,3))Prompt="F   Help the sailor ashore";
+            else if(annexChapter==1 && annexStage==3 && exit)Prompt="F   Connect the apothecary's water pipe";
+            else if(annexStage==4 && exit)Prompt=annexChapter==1?"F   Fill the jug":annexChapter==2?"F   Unfold the sailor's star chart":"F   Hand over the maintenance plan";
             var keys=Keyboard.current;
             if(keys!=null && keys.fKey.wasPressedThisFrame)InteractAnnex(p);
         }
@@ -130,16 +130,16 @@ namespace ShifterGame
             if(annexStage!=2)return false;
             if(annexChapter==1 && form==0 && NearAnnex(feet,0,24,4f))
             {
-                if(convoyZ<22){Session.Notice("车还在后面。靠近车夫一起走。");return false;}
-                if(!annexWaveWon){Session.Notice("先清出让车夫落脚的地方。");return false;}
-                NextAnnex(3,"车夫　「听见铜锅碰响了吗？过了这条街就是药房。」");return true;
+                if(convoyZ<22){Session.Notice("The cart is behind you. Walk alongside the driver.");return false;}
+                if(!annexWaveWon){Session.Notice("Clear a path for the driver first.");return false;}
+                NextAnnex(3,"Driver: Hear those copper pots? The apothecary is just past this street.");return true;
             }
             if(annexChapter==3 && form==1)
             {
                 int bit=NearAnnex(feet,-3.4f,18,3.8f)?1:NearAnnex(feet,3.4f,18,3.8f)?2:0;
                 if(bit==0 || (annexCode&bit)!=0)return false;
                 annexCode|=bit;RefreshAnnex();Session.Checkpoint();
-                Session.Narrate(bit==1?"左片显出西向的刻痕，边缘写着「回流」。":"右片显出东向的刻痕，墨迹里藏着矿工的指印。");
+                Session.Narrate(bit==1?"A groove points west on the left plate. Someone etched 'return flow' into the edge.":"A groove points east on the right plate. A miner left a thumbprint in the ink.");
                 return true;
             }
             return false;
@@ -150,9 +150,9 @@ namespace ShifterGame
             if(annexStage==1 && NearAnnex(feet,-2,2))
             {
                 if(annexChapter==2)convoyZ=32;
-                NextAnnex(2,annexChapter==1?"阿汀　「请守在车边。车夫不敢独自穿过征收队的岗亭。」":
-                    annexChapter==2?"玛拉　「看浮标。左舷一闪，右舷两闪。把同样的灯号打回去，我的船工才敢靠岸。」":
-                    "维恩　「这两块底片在日光下全黑。试试引路人的灯，记牢显出来的方向。」");return;
+                NextAnnex(2,annexChapter==1?"Atin: Stay with the cart. The driver won't pass the levy post alone.":
+                    annexChapter==2?"Mara: Watch the buoys. One flash to port, two to starboard. Send it back so my crew knows it's safe.":
+                    "Venn: In daylight both plates look black. Try Halo's light. Remember which way the grooves run.");return;
             }
             if(annexChapter==2 && annexStage==2)
             {
@@ -163,16 +163,16 @@ namespace ShifterGame
                 Session.Cue("harbor-bell-"+side,feet);Session.Checkpoint();
                 if(annexCode==3)
                 {
-                    if(annexWaveWon)NextAnnex(3,"雾中传来一声长笛。玛拉松开缆绳，把外港的泊位让给了救生艇。");
-                    else {annexCode=2;Session.Notice("对方收到信号，仍在等守军撤离。");Session.Checkpoint();}
+                    if(annexWaveWon)NextAnnex(3,"A long whistle carries through the fog. Mara casts off the line to make room for the lifeboat.");
+                    else {annexCode=2;Session.Notice("They saw the signal. They're waiting for the guards to leave.");Session.Checkpoint();}
                 }
                 return;
             }
             if(annexChapter==2 && annexStage==3 && NearAnnex(feet,5.35f,34,3))
             {
-                if(cutterApproach<.98f || !annexWaveWon){Session.Notice("待船靠稳，清理登船口。");return;}
+                if(cutterApproach<.98f || !annexWaveWon){Session.Notice("Wait for the boat to dock, then clear the landing.");return;}
                 convoyZ=34;convoyMark=6;
-                NextAnnex(4,"船工　「我的手湿透了。扶我到海图桌，我给你们看那一夜的记录。」");return;
+                NextAnnex(4,"Sailor: My hands are soaked. Help me to the chart table. I'll show you what I wrote that night.");return;
             }
             if(annexChapter==3 && annexStage==3)
             {
@@ -185,12 +185,12 @@ namespace ShifterGame
             if(!NearAnnex(feet,1.7f,51))return;
             if(annexChapter==1 && annexStage==3)
             {
-                if(convoyZ<47||!annexWaveWon){Session.Notice("水车和车夫都要平安抵达。");return;}
-                NextAnnex(4,"管道里的空气嘶了一声。药房的学徒把一只空壶递到你手中。");return;
+                if(convoyZ<47||!annexWaveWon){Session.Notice("Bring both the cart and its driver safely to the apothecary.");return;}
+                NextAnnex(4,"Air hisses out of the pipes. The apprentice puts an empty jug in your hands.");return;
             }
             if(annexStage==4)
             {
-                if(annexChapter==2 && convoyZ<46){Session.Notice("船工还在后面。等她一起把星图展开。");return;}
+                if(annexChapter==2 && convoyZ<46){Session.Notice("The sailor is still behind you. Wait for her to unfold the chart.");return;}
                 Session.Finish();
             }
         }
@@ -198,9 +198,9 @@ namespace ShifterGame
         {
             if(annexChapter!=3 || !annexWaveWon)return;
             if(annexStage==2 && annexCode==3)
-                NextAnnex(3,"两块底片显出了互为镜像的管线。印台上的指针应当沿着底片的划痕。");
+                NextAnnex(3,"The two plates show mirror images of the pipes. Line up the dials with the grooves.");
             else if(annexStage==3 && (annexCode&3)==1 && ((annexCode>>2)&3)==3)
-                NextAnnex(4,"两条线在铜板上重合，一条被王室删去的矿轨映上了北墙。");
+                NextAnnex(4,"The lines meet on the copper plate. A mine railway erased from the royal plans appears on the north wall.");
         }
     }
 }

@@ -20,11 +20,11 @@ namespace ShifterGame
             Set(GuardDown) ? new Vector3(.1f,.10f,-.5f) :
             Set(Sigil) ? new Vector3(0,.10f,-6.35f) : Spawn;
         public int SaveFlags => flags;
-        public string Objective => AnnexActive ? AnnexObjective : IsLegacy ? LegacyObjective : IsSequel ? SequelObjective : Crown ? CrownObjective : Set(TrainingOpen) ? TrainingObjective : !Set(Sigil) ? "跳过断槽，在五相印记旁按 F" :
-            !Set(GuardDown) ? "击败失控的近卫" :
-            !Set(Bridge) && !Set(Ladder) ? "用 Stone 推石，或用 Flora 搭梯过渠" :
-            !Set(FarBank) ? "越过水渠，登上守望台" :
-            !Set(ArcherDown) ? "击败高台上的射手" : "前往北侧拱门，按 F 进入五相实训";
+        public string Objective => AnnexActive ? AnnexObjective : IsLegacy ? LegacyObjective : IsSequel ? SequelObjective : Crown ? CrownObjective : Set(TrainingOpen) ? TrainingObjective : !Set(Sigil) ? "Jump the gap and press F at the Fivefold Sigil" :
+            !Set(GuardDown) ? "Defeat the rogue guard" :
+            !Set(Bridge) && !Set(Ladder) ? "Push the stone with Stone or grow a ladder with Flora" :
+            !Set(FarBank) ? "Cross the canal and climb to the lookout" :
+            !Set(ArcherDown) ? "Defeat the archer on the platform" : "Press F at the north arch to enter the Fivefold Trials";
         public string Prompt { get; private set; } = "";
         int flags;
         readonly List<Object> owned = new List<Object>();
@@ -110,7 +110,7 @@ namespace ShifterGame
             if(pos.y < -1.55f || Mathf.Abs(pos.x)>12 || pos.z>110.8f || pos.z < -18.7f)
             {
                 climbing=false; p.OnLadder=false; p.Warp(CheckpointSpawn);
-                game.Notice("已返回最近的安全落脚点"); return;
+                game.Notice("Back on safe ground"); return;
             }
             if (!enteredYard && pos.z >= -9f) { enteredYard=true; game.Cue("step",pos); }
             if (seal.activeSelf)
@@ -122,12 +122,12 @@ namespace ShifterGame
             if (Set(Sigil) && !Set(GuardDown) && guard && !guard.Alive)
             {
                 Remember(GuardDown); Populate();
-                game.Notice("近卫已倒。水渠前的石轨和藤根都能通往对岸。");
+                game.Notice("Guard down. The stone rail and the roots both lead across the canal.");
             }
             if (Set(GuardDown) && !Set(ArcherDown) && archer && !archer.Alive)
             {
                 Remember(ArcherDown); signal.SetActive(true);
-                game.Cue("lock",ExitAt); game.Notice("北门已解锁 · 在拱门下按 F 进入五相实训");
+                game.Cue("lock",ExitAt); game.Notice("North gate unlocked · Press F beneath the arch to enter the Fivefold Trials");
             }
             if (!Set(FarBank) && Set(GuardDown) && pos.z>8.25f && pos.y>-.18f)
                 Remember(FarBank);
@@ -143,20 +143,20 @@ namespace ShifterGame
         {
             var pos=p.transform.position;
             if (Set(TrainingOpen) && pos.z>17.2f) return TrainingPrompt(p);
-            if (climbing) return "W / S  攀爬     空格  跳离";
-            if (!Set(Sigil)) return Flat(pos,SealAt)<2.15f ? "F  拾取五相印记" :
-                pos.z < -8.95f ? "WASD  移动     空格  跳过断槽" : "走近中央发光的印记";
-            if (!Set(GuardDown)) return "左键松开  普攻    长按后松开  蓄力    Shift  换形";
-            if (Flat(pos,ExitAt)<2.45f) return Set(ArcherDown) ? "F  进入五相实训" : "先击败守望台射手";
-            if (Set(Ladder) && NearLadder(pos)) return "F  使用藤梯";
+            if (climbing) return "W / S  Climb     Space  Jump off";
+            if (!Set(Sigil)) return Flat(pos,SealAt)<2.15f ? "F  Pick up the Fivefold Sigil" :
+                pos.z < -8.95f ? "WASD  Move     Space  Jump the gap" : "Approach the glowing sigil in the center";
+            if (!Set(GuardDown)) return "Release LMB to attack. Hold and release to charge. Shift to change form.";
+            if (Flat(pos,ExitAt)<2.45f) return Set(ArcherDown) ? "F  Enter the Fivefold Trials" : "Defeat the lookout archer first";
+            if (Set(Ladder) && NearLadder(pos)) return "F  Climb the vine ladder";
             if (Flat(pos,RootAt)<3.35f && pos.y<1.1f && !Set(Ladder))
-                return p.Form==3 ? "E  在根结长出藤梯" : "切换到 Flora，按 E 编织藤梯";
+                return p.Form==3 ? "E  Grow a ladder from the roots" : "Switch to Flora and press E to grow a ladder";
             if (Flat(pos,StoneAt)<4.45f && pos.y<1.75f && !Set(Bridge))
-                return p.Form==0 ? "靠近石块，按 E 推入导槽" : "切换到 Stone，按 E 把石块推入导槽";
+                return p.Form==0 ? "Stand by the stone and press E to push it onto the rail" : "Switch to Stone and press E to push the block onto the rail";
             if (pos.x < -3.6f && pos.x > -7.55f && pos.z> -2.7f && pos.z<2.9f)
-                return p.Form==1 ? "Halo · E  照出检修印纹" : p.Form==2 ? "Iris · 朝闸轮按 E  冻结" : "Trace · E  穿过青色检修栅";
-            if (!Set(FarBank) && Set(Bridge)) return "走过嵌稳的石面，右侧台阶通向射手";
-            if (!Set(FarBank) && Set(Ladder)) return "在藤梯底部按 F，按住 W 登顶";
+                return p.Form==1 ? "Halo · Press E to reveal the maintenance seal" : p.Form==2 ? "Iris · Aim at the sluice wheel and press E to freeze it" : "Trace · Press E to slip through the teal grate";
+            if (!Set(FarBank) && Set(Bridge)) return "Cross the stone and take the steps on the right to the archer";
+            if (!Set(FarBank) && Set(Ladder)) return "Press F at the foot of the ladder, then hold W to climb";
             return "";
         }
         bool NearLadder(Vector3 p) => Mathf.Abs(p.x-RootAt.x)<1.25f &&
@@ -172,7 +172,7 @@ namespace ShifterGame
             if (!Set(Sigil) && Flat(pos,SealAt)<2.15f && pos.y<1.35f)
             {
                 flags |= Sigil; seal.SetActive(false); Session.GainSigil();
-                Populate(); Session.Checkpoint(); Session.Notice("印记已唤醒。慢速近卫正在靠近。"); return;
+                Populate(); Session.Checkpoint(); Session.Notice("The sigil awakens. A slow-moving guard approaches."); return;
             }
             if (Set(Ladder) && NearLadder(pos))
             {
@@ -189,9 +189,9 @@ namespace ShifterGame
                 if (Set(ArcherDown) && Set(GuardDown))
                 {
                     Remember(TrainingOpen); RefreshTrainingGates();
-                    Session.Notice("五相实训已开启 · 前往锤房的铜色导轨");
+                    Session.Notice("Fivefold Trials open · Follow the brass rails to the hammer room");
                 }
-                else Session.Notice("射手仍守着出口"); 
+                else Session.Notice("The archer still guards the way out");
             }
         }
         void Climb(ShifterPlayer p)
@@ -231,13 +231,13 @@ namespace ShifterGame
             {
                 if(Set(Bridge) || push>=0 || Mathf.Abs(feet.x-StoneAt.x)>2.1f ||
                    feet.z<StoneAt.z-4.05f || feet.z>StoneAt.z+1.12f || feet.y>1.6f)
-                { Session.Notice(Set(Bridge)?"石块已嵌稳":"走到水渠边石块的南侧或侧面"); return false; }
+                { Session.Notice(Set(Bridge)?"The stone is locked in place":"Stand south of the stone by the canal or approach it from the side"); return false; }
                 push=0; Session.Cue("push",StoneAt); return true;
             }
             if(form==3)
             {
                 if(Set(Ladder)||growth>=0||Flat(feet,RootAt)>3.6f||feet.y>1.45f)
-                { Session.Notice(Set(Ladder)?"藤梯已经固定":"走近水渠右侧的绿芽标记");return false; }
+                { Session.Notice(Set(Ladder)?"The vine ladder is anchored":"Approach the green shoot on the right side of the canal");return false; }
                 growth=0; vines.SetActive(true); vines.transform.localScale=new Vector3(1,.01f,1);
                 Session.Cue("grow",RootAt);return true;
             }
@@ -247,7 +247,7 @@ namespace ShifterGame
                 var ray=WheelAt-(feet+Vector3.up*1.04f);
                 if(delta.magnitude<5f && Vector3.Dot(delta.normalized,aim.normalized)>.75f &&
                     ShifterCombat.StaticReach(feet+Vector3.up*1.04f,ray.normalized,ray.magnitude)>=ray.magnitude-.10f)
-                { freeze=4;Session.Notice("闸轮冻结 · 4 秒"); }
+                { freeze=4;Session.Notice("Sluice wheel frozen for 4 seconds"); }
             }
             return true;
         }
@@ -282,13 +282,13 @@ namespace ShifterGame
                 var place=Vector3.Lerp(StoneAt,Slot,Mathf.SmoothStep(0,1,push));
                 place.y=Mathf.Lerp(0,-1,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.42f,.98f,push)));
                 stone.transform.position=place;
-                if(push>=1) { push=-1;Remember(Bridge);Session.Cue("lock",Slot);Session.Notice("石块落稳 · 从金色导轨走过水渠"); }
+                if(push>=1) { push=-1;Remember(Bridge);Session.Cue("lock",Slot);Session.Notice("Stone in place · Follow the gold rail across the canal"); }
             }
             if(growth>=0)
             {
                 growth=Mathf.Min(1,growth+Time.deltaTime);
                 vines.transform.localScale=new Vector3(1,Mathf.Max(.015f,Mathf.SmoothStep(0,1,growth)),1);
-                if(growth>=1) { growth=-1;Remember(Ladder);Session.Cue("lock",RootAt);Session.Notice("藤梯已扣紧 · F 进梯，W 登顶"); }
+                if(growth>=1) { growth=-1;Remember(Ladder);Session.Cue("lock",RootAt);Session.Notice("Ladder secure · Press F to grab on, then hold W to climb"); }
             }
             if(freeze>0)freeze-=Time.deltaTime;else wheelAngle=(wheelAngle+42*Time.deltaTime)%360;
             if(wheel)wheel.transform.rotation=Quaternion.Euler(0,180,0)*Quaternion.AngleAxis(wheelAngle,Vector3.forward);

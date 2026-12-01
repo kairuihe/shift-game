@@ -21,33 +21,33 @@ namespace ShifterGame
             switch(District)
             {
                 case 0:
-                    Station(0,-4.7f,1,CivicProp.Lever,"F  扳西岔");Station(0,4.3f,5.5f,CivicProp.Lever,"F  扳东岔");
-                    Station(0,0,-3,CivicProp.Cart,"矿车制动楔 · 矿锤刻纹");
-                    Station(1,-4.9f,20.5f,CivicProp.Valve,"F  松开排汽阀");Station(1,4.7f,26.7f,CivicProp.Pipe,"冷凝齿 · 霜纹");
-                    Station(1,0,31,CivicProp.Lever,"F  引冷水进炉");
-                    Station(2,-4.8f,41,CivicProp.Weight,"升炉配重 · 矿锤刻纹");Station(2,4.6f,47,CivicProp.Dial,"F  锁定升炉高度");
+                    Station(0,-4.7f,1,CivicProp.Lever,"F  Throw the west switch");Station(0,4.3f,5.5f,CivicProp.Lever,"F  Throw the east switch");
+                    Station(0,0,-3,CivicProp.Cart,"Rail brake wedge · Hammer crest");
+                    Station(1,-4.9f,20.5f,CivicProp.Valve,"F  Open the steam vent");Station(1,4.7f,26.7f,CivicProp.Pipe,"Condenser gear · Frost crest");
+                    Station(1,0,31,CivicProp.Lever,"F  Let cold water into the furnace");
+                    Station(2,-4.8f,41,CivicProp.Weight,"Lift counterweight · Hammer crest");Station(2,4.6f,47,CivicProp.Dial,"F  Lock the lift in place");
                     break;
                 case 1:
-                    Station(0,-4.4f,0,CivicProp.Blossom,"F  取蜜母花粉");Station(0,4.8f,7,CivicProp.Blossom,"F  为逆光母本授粉");
-                    Station(1,-4.7f,21,CivicProp.Valve,"F  改引西侧雨槽");Station(1,0,26,CivicProp.Valve,"F  改引中央雨槽");
-                    Station(1,4.7f,21,CivicProp.Valve,"F  改引东侧雨槽");
-                    Station(2,-4.8f,39.5f,CivicProp.Seed,"F  抱起幼苗");Station(2,-1,43,CivicProp.Lamp,"琥珀育苗灯");
-                    Station(2,4.6f,45.8f,CivicProp.Lamp,"翡翠育苗灯");Station(2,-3.2f,48.9f,CivicProp.Blossom,"F  移栽到避风土床");
+                    Station(0,-4.4f,0,CivicProp.Blossom,"F  Gather honey bloom pollen");Station(0,4.8f,7,CivicProp.Blossom,"F  Pollinate the shaded parent plant");
+                    Station(1,-4.7f,21,CivicProp.Valve,"F  Divert the west rain channel");Station(1,0,26,CivicProp.Valve,"F  Divert the central rain channel");
+                    Station(1,4.7f,21,CivicProp.Valve,"F  Divert the east rain channel");
+                    Station(2,-4.8f,39.5f,CivicProp.Seed,"F  Pick up the seedling");Station(2,-1,43,CivicProp.Lamp,"Amber nursery lamp");
+                    Station(2,4.6f,45.8f,CivicProp.Lamp,"Jade nursery lamp");Station(2,-3.2f,48.9f,CivicProp.Blossom,"F  Plant in the sheltered bed");
                     break;
                 case 2:
-                    Station(0,-4.7f,0,CivicProp.Tap,"F  注满三斗柜");Station(0,4.7f,0,CivicProp.Tap,"F  注满五斗柜");
-                    Station(0,-4.7f,6.1f,CivicProp.Valve,"F  排空三斗柜");Station(0,4.7f,6.1f,CivicProp.Valve,"F  排空五斗柜");
-                    Station(0,-1.85f,3.1f,CivicProp.Lever,"F  三斗柜送往五斗柜");Station(0,1.85f,3.1f,CivicProp.Lever,"F  五斗柜送往三斗柜");
-                    Station(1,0,24,CivicProp.Socket,"封卷水栅 · 影纹");Station(1,4.6f,29.1f,CivicProp.Wax,"F  拓下押卷蜡印");
-                    Station(2,-4.9f,40.5f,CivicProp.Book,"F  取旱年水册");Station(2,0,44,CivicProp.Book,"F  取开战传单");
-                    Station(2,4.9f,40.5f,CivicProp.Book,"F  取王室禁令");Station(2,0,48.5f,CivicProp.Desk,"F  将所持的一页合入证词");
+                    Station(0,-4.7f,0,CivicProp.Tap,"F  Fill the three-unit tank");Station(0,4.7f,0,CivicProp.Tap,"F  Fill the five-unit tank");
+                    Station(0,-4.7f,6.1f,CivicProp.Valve,"F  Drain the three-unit tank");Station(0,4.7f,6.1f,CivicProp.Valve,"F  Drain the five-unit tank");
+                    Station(0,-1.85f,3.1f,CivicProp.Lever,"F  Pour from the small tank into the large tank");Station(0,1.85f,3.1f,CivicProp.Lever,"F  Pour from the large tank into the small tank");
+                    Station(1,0,24,CivicProp.Socket,"Sealed vault grate · Shadow crest");Station(1,4.6f,29.1f,CivicProp.Wax,"F  Take an impression of the wax seal");
+                    Station(2,-4.9f,40.5f,CivicProp.Book,"F  Take the drought register");Station(2,0,44,CivicProp.Book,"F  Take the war leaflet");
+                    Station(2,4.9f,40.5f,CivicProp.Book,"F  Take the royal ban");Station(2,0,48.5f,CivicProp.Desk,"F  Bind the page into the witness record");
                     break;
                 default:
-                    Station(0,-5.1f,1,CivicProp.Weight,"矿工席 · 矿锤纹");Station(0,0,6.5f,CivicProp.Blossom,"花匠席 · 叶脉纹");
-                    Station(0,5.1f,1,CivicProp.Pipe,"守水席 · 潮冰纹");
-                    Station(1,0,17.5f,CivicProp.Barge,"F  解开曙灯舟的缆绳");
-                    Station(2,-5.1f,41.4f,CivicProp.Socket,"西议席 · 影印");Station(2,5.1f,44,CivicProp.Lamp,"东议席 · 日印");
-                    Station(2,0,48.5f,CivicProp.Desk,"F  公布两席签署的废令");
+                    Station(0,-5.1f,1,CivicProp.Weight,"Miners' seat · Hammer crest");Station(0,0,6.5f,CivicProp.Blossom,"Gardeners' seat · Leaf crest");
+                    Station(0,5.1f,1,CivicProp.Pipe,"Waterkeepers' seat · Ice crest");
+                    Station(1,0,17.5f,CivicProp.Barge,"F  Untie the lantern skiff");
+                    Station(2,-5.1f,41.4f,CivicProp.Socket,"West council seat · Shadow seal");Station(2,5.1f,44,CivicProp.Lamp,"East council seat · Sun seal");
+                    Station(2,0,48.5f,CivicProp.Desk,"F  Announce the repeal signed by both seats");
                     break;
             }
         }
@@ -110,7 +110,7 @@ namespace ShifterGame
                     if(s==2 && i==1 && v==1)
                     {
                         if(Mathf.Abs(needleAngle)<20)CompleteRule(s);
-                        else { Session.Cue("warn",at);Session.Notice("卡齿擦过了轿厢，白色接驳标仍在摆动。"); }
+                        else { Session.Cue("warn",at);Session.Notice("The teeth graze the lift cage. The white landing mark is still moving."); }
                     }
                     break;
                 case 1:
@@ -127,7 +127,7 @@ namespace ShifterGame
                         int a=v&3,b=(v>>2)&7,n;
                         switch(i){case 0:a=3;break;case 1:b=5;break;case 2:a=0;break;case 3:b=0;break;
                             case 4:n=Mathf.Min(a,5-b);b+=n;a-=n;break;default:n=Mathf.Min(b,3-a);a+=n;b-=n;break;}
-                        RememberRule(s,a|(b<<2));Session.Notice("水尺　西 "+a+" / 3　　东 "+b+" / 5");
+                        RememberRule(s,a|(b<<2));Session.Notice("Water gauge   West "+a+" / 3     East "+b+" / 5");
                         if(b==4)CompleteRule(s);
                     }
                     if(s==1 && i==1 && v!=0)CompleteRule(s);
@@ -137,8 +137,8 @@ namespace ShifterGame
                         int leaf=(v>>1)&3,accepted=v&1;
                         if(leaf==0)break;
                         if((accepted==0 && leaf==1)||(accepted==1 && leaf==3))
-                        {if(accepted==1)CompleteRule(s);else {RememberRule(s,1);Session.Notice("水册上的破边吻合了。下一页留着王室蜡封。");}}
-                        else {RememberRule(s,accepted);Session.Notice("纸边和年款都对不上，这页被退回书架。");}
+                        {if(accepted==1)CompleteRule(s);else {RememberRule(s,1);Session.Notice("The torn edges match. The next page bears a royal wax seal.");}}
+                        else {RememberRule(s,accepted);Session.Notice("Neither the edges nor the date match. The page goes back on the shelf.");}
                     }
                     break;
                 default:
@@ -168,7 +168,7 @@ namespace ShifterGame
                     bool right=localRule[0]==3;
                     int step=Mathf.Min(2,(int)cartTime);
                     railCar.localPosition=Vector3.Lerp(RailPoint(step,right),RailPoint(step+1,right),cartTime-step);
-                    if(cartTime>=3){cartTime=-1;if(right)CompleteRule(0);else {railCar.localPosition=RailPoint(0,false);Session.Notice("煤车被送回王炉，没有驶入街区支线。");}}
+                    if(cartTime>=3){cartTime=-1;if(right)CompleteRule(0);else {railCar.localPosition=RailPoint(0,false);Session.Notice("The coal cart went back to the royal furnace. It missed the district line.");}}
                 }
                 if(s==1)TickSteam(player);
                 if(s==2 && localRule[2]!=0)

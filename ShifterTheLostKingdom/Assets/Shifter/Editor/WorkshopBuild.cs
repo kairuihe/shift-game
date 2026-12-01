@@ -46,7 +46,7 @@ namespace ShifterGame
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
             var root = new GameObject("Ember Workshop");
             var session = root.AddComponent<ShifterSession>();
-            var level = new GameObject("余烬修复所").AddComponent<ShifterLevel>();
+            var level = new GameObject("Ember Workshop").AddComponent<ShifterLevel>();
             level.transform.SetParent(root.transform);
             level.BuildArchitecture();
             const string artFolder="Assets/Shifter/Workshop";

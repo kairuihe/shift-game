@@ -10,7 +10,7 @@ namespace ShifterGame
         public float WardLeft { get; private set; }
         public float WardMaximum { get; private set; }
         public int WardCounterForm => Ward==EnemyWard.Ember?2:Ward==EnemyWard.Ore?0:Ward==EnemyWard.Umbral?1:-1;
-        public string WardName => Ward==EnemyWard.Ember?"焰盾":Ward==EnemyWard.Ore?"矿盾":Ward==EnemyWard.Umbral?"幽影盾":"";
+        public string WardName => Ward==EnemyWard.Ember?"Fire Ward":Ward==EnemyWard.Ore?"Ore Ward":Ward==EnemyWard.Umbral?"Shadow Ward":"";
         float wardOpenedUntil, nextWardPing;
         static ShifterSession hintSession;
         static int shownHints;
@@ -75,8 +75,8 @@ namespace ShifterGame
             if(!matched && (shownHints&flag)==0 && form>=0)
             {
                 shownHints|=flag;
-                Session?.Notice(Ward==EnemyWard.Ember?"焰盾 · Iris 的冰刃与霜束可以淬裂火焰。":
-                    Ward==EnemyWard.Ore?"矿盾 · Stone 的石锤可以震裂矿脉。":"幽影盾 · Halo 的光弹与引路之光可以驱散阴影。");
+                Session?.Notice(Ward==EnemyWard.Ember?"Fire Ward · Iris can crack it with her ice blade or Frost Jet.":
+                    Ward==EnemyWard.Ore?"Ore Ward · Stone's hammer shatters the mineral veins.":"Shadow Ward · Halo's light bolts and Guiding Light dispel the shadow.");
             }
             if(broken)
             {

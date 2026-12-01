@@ -12,20 +12,20 @@ namespace ShifterGame
         public float LandmarkFraming(float playerZ) => IsLegacy ? (Set(64)?Mathf.SmoothStep(0,1,Mathf.InverseLerp(64,72,playerZ)):0) : IsSequel && Set(DuelWon)
             ? Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(48f,55.5f,playerZ)) : 0f;
         public string StoryArea => IsLegacy ? LegacyArea : !IsSequel ? CampaignArea : Port
-            ? (Set(SecondSeal) ? "海钟内庭" : Set(SpanDown) ? "摆锤工坊" : "领港码头")
-            : (Set(SecondSeal) ? "王冠穹顶" : Set(SpanDown) ? "蚀相回廊" : "折光台");
+            ? (Set(SecondSeal) ? "Harbor Bell Court" : Set(SpanDown) ? "Pendulum Works" : "Pilot's Quay")
+            : (Set(SecondSeal) ? "Crown Dome" : Set(SpanDown) ? "Eclipse Gallery" : "Refraction Terrace");
         public ShifterEnemy StoryBoss => IsLegacy ? legacyBoss : IsSequel ? coastBoss : CrownWarden;
-        public string StoryBossName => IsLegacy ? LegacyBossName : !IsSequel ? "守闸人" : Port ? "守钟司铎" : "黑冠执政官";
+        public string StoryBossName => IsLegacy ? LegacyBossName : !IsSequel ? "Sluice Warden" : Port ? "Bellwarden" : "Black Crown Regent";
         Vector3 SequelArrival => new Vector3(0,.1f,-10);
         Vector3 SequelCheckpoint => Set(DuelWon) ? new Vector3(0,.1f,55) :
             Set(SecondSeal) && Set(InnerSecure) ? new Vector3(0,.1f,41) :
             Set(SpanDown) ? new Vector3(SpanX,.1f,25.2f) :
             Set(FirstSeal) && Set(OuterSecure) ? new Vector3(0,.1f,13) : SequelArrival;
-        string SequelObjective => !Set(FirstSeal) ? (Port?"寻回领港钟失落的和声":"让星光抵达北侧集光盏") :
-            !Set(OuterSecure) ? "夺回外庭" : !Set(SpanDown) ? (Port?"接通断开的装船栈桥":"越过断裂的星桥") :
-            !Set(SecondSeal) ? (Port?"校准钟房的潮汐指针":"复现回廊里的蚀相") :
-            !Set(InnerSecure) ? "清除内廊驻军" : !Set(DuelWon) ? "突破"+StoryArea+"的守军" :
-            Port ? "敲响归航钟" : "取下天穹仪中的黑冠";
+        string SequelObjective => !Set(FirstSeal) ? (Port?"Restore the missing harmony of the pilot bell":"Guide the starlight to the northern moon bowl") :
+            !Set(OuterSecure) ? "Retake the outer court" : !Set(SpanDown) ? (Port?"Reconnect the loading gangway":"Cross the broken star bridge") :
+            !Set(SecondSeal) ? (Port?"Set the tide pointer in the bell room":"Recreate the eclipse in the gallery") :
+            !Set(InnerSecure) ? "Clear the inner gallery" : !Set(DuelWon) ? "Break through the guards at "+StoryArea :
+            Port ? "Ring the homecoming bell" : "Take the Black Crown from the celestial globe";
         readonly List<ShifterEnemy> coastEnemies=new List<ShifterEnemy>();
         ShifterEnemy coastBoss;
         GameObject outsideGate, sanctumGate;
@@ -234,17 +234,17 @@ namespace ShifterGame
 
         string SequelPrompt(Vector3 feet)
         {
-            if(Beside(feet,Inscription))return Port?"F  查看船长的刻板":"F  查看引光铭文";
+            if(Beside(feet,Inscription))return Port?"F  Read the captain's tablet":"F  Read the inscription";
             if(!Set(FirstSeal))
-                for(int i=0;i<3;i++)if(Beside(feet,Port?bells[i]:mirrors[i])) return Port?"F  敲钟":"F  转动反射镜";
+                for(int i=0;i<3;i++)if(Beside(feet,Port?bells[i]:mirrors[i])) return Port?"F  Ring the bell":"F  Turn the mirror";
             if(!Port && Set(SpanDown) && !Set(SecondSeal))
             {
-                if(Beside(feet,EclipseChart))return "F  观察蚀相浮雕";
-                for(int i=0;i<2;i++) if(Beside(feet,DialAt(i))) return "F  转动星盘";
+                if(Beside(feet,EclipseChart))return "F  Examine the eclipse relief";
+                for(int i=0;i<2;i++) if(Beside(feet,DialAt(i))) return "F  Turn the star dial";
             }
-            if(Set(DuelWon) && Beside(feet,ChapterExit))return Port?"F  敲响归航钟":"F  取下黑冠";
-            if(Port && Set(SpanDown) && !Set(SecondSeal) && Beside(feet,clockAt,2.45f))return "F  检查擒纵器";
-            if(GateOne && !Set(SpanDown) && Beside(feet,BridgeControl,2.35f))return Port?"F  检查配重":"F  检查桥根";
+            if(Set(DuelWon) && Beside(feet,ChapterExit))return Port?"F  Ring the homecoming bell":"F  Take the Black Crown";
+            if(Port && Set(SpanDown) && !Set(SecondSeal) && Beside(feet,clockAt,2.45f))return "F  Inspect the escapement";
+            if(GateOne && !Set(SpanDown) && Beside(feet,BridgeControl,2.35f))return Port?"F  Inspect the counterweight":"F  Inspect the bridge roots";
             return "";
         }
 
@@ -254,7 +254,7 @@ namespace ShifterGame
             if(p.ShadowLeft>0)return;
             if(Beside(feet,Inscription))
             {
-                Session.Notice(Port?"刻板上的记号从左到右：三枚、一枚、两枚。":"引光铭文：以晨光作火，借三面镜抵达月盏。");return;
+                Session.Notice(Port?"The captain carved three marks, then one, then two, from left to right.":"The inscription reads: Kindle the dawn. Let three mirrors carry it to the moon bowl.");return;
             }
             if(!Set(FirstSeal))for(int i=0;i<3;i++)
             {
@@ -271,12 +271,12 @@ namespace ShifterGame
                 return;
             }
             if(GateOne && !Set(SpanDown) && Beside(feet,BridgeControl))
-            {Session.Notice(Port?"起重臂下，配重还悬在半空。":"裂开的桥座里，封着一束青根。");return;}
+            {Session.Notice(Port?"The counterweight still hangs beneath the crane arm.":"A bundle of green roots lies inside the cracked bridge footing.");return;}
             if(Port && !Set(SecondSeal) && Beside(feet,clockAt))
-            {Session.Notice("金针越过正中的霜刻时，擒纵齿会同时咬合。");return;}
+            {Session.Notice("When the gold needle crosses the central frost mark, the escapement teeth mesh.");return;}
             if(!Port && !Set(SecondSeal) && Set(SpanDown))
             {
-                if(Beside(feet,EclipseChart)) {Session.Notice("浮雕的双翼相背：西盘指向日出，东盘指向日落。");return;}
+                if(Beside(feet,EclipseChart)) {Session.Notice("The carved wings face away from each other. The west dial faces sunrise, the east dial sunset.");return;}
                 for(int i=0;i<2;i++)if(Beside(feet,DialAt(i)))
                 {
                     dial[i]=(dial[i]+1)%4;eclipseHands[i].localRotation=Quaternion.Euler(0,dial[i]*90,0);
@@ -289,7 +289,7 @@ namespace ShifterGame
             {
                 StageDone(ExitTaken);leaveAt=Time.time+1.2f;
                 if(Port && pitches[0])bellSound.PlayOneShot(pitches[0]);
-                Session.Notice(Port?"雾里的船依次亮灯，山上的黑冠也回应了钟声。":"天穹仪停下了。晨光第一次穿过王都的整条水道。");
+                Session.Notice(Port?"Lights flare across the fog. On the hill the Black Crown answers the homecoming bell.":"The celestial globe falls still. For the first time, dawn reaches the full length of the capital's canal.");
             }
         }
 

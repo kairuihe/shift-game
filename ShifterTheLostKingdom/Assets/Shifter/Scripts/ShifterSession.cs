@@ -40,7 +40,7 @@ namespace ShifterGame
         public const string TutorialScene = "EmberWorkshop";
         public const string CampaignScene = "CrownAqueduct";
         public static readonly string[] ChapterScenes = { TutorialScene, CampaignScene, "MistHarbor", "BlackCrownObservatory", "EmberfallMine", "ThornGlasshouse", "DrownedArchive", "DawnThrone" };
-        public static readonly string[] ChapterNames = { "余烬修复所", "断流王城", "雾港钟楼", "黑冠天文台", "烬炉矿城", "荆棘温室", "潮下档案馆", "黎明王座" };
+        public static readonly string[] ChapterNames = { "Ember Workshop", "Crown Aqueduct", "Mist Harbor", "Black Crown Observatory", "Emberfall Mine", "Thorn Glasshouse", "Drowned Archive", "Dawn Throne" };
         static readonly string[] SaveKeys = { SaveKey, CampaignKey, "shifter.mist-harbor.v1", "shifter.black-crown.v1", "shifter.emberfall-mine.v1", "shifter.thorn-glasshouse.v1", "shifter.drowned-archive.v1", "shifter.dawn-throne.v1" };
         public static int LastChapter => ChapterScenes.Length-1;
         bool prologueRead, revisitingPrologue;
@@ -227,9 +227,9 @@ namespace ShifterGame
             Cue("finish", Player.transform.position);
             SetScreen(ScreenState.Complete);
         }
-        public void Checkpoint() { if (Player) { Save(false); if (!IsCampaign) Notice("检查点已保存"); } }
-        public void Notice(string message) { Message = message; MessageUntil = Time.unscaledTime + 2.8f; }
-        public void Narrate(string words) { Message=words; MessageUntil=Time.unscaledTime+7f; }
+        public void Checkpoint() { if (Player) { Save(false); if (!IsCampaign) Notice("Checkpoint saved"); } }
+        public void Notice(string message) { Message = message; MessageUntil = Time.unscaledTime + Mathf.Clamp(message.Length / 17f, 2.8f, 8f); }
+        public void Narrate(string words) { Message=words; MessageUntil=Time.unscaledTime+Mathf.Max(7f, words.Length / 17f); }
         public void Cue(string key, Vector3 pos) { if (sound) sound.Cue(key, pos); }
         void Save(bool complete)
         {

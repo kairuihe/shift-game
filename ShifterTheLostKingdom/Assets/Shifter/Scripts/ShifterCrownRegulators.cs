@@ -78,21 +78,21 @@ namespace ShifterGame
         string RegulatorPrompt(Vector3 feet)
         {
             if(!Set(DistributorAligned))
-                for(int i=0;i<3;i++) if(CrownNear(feet,DialSite(i),1.28f)) return "F  转动铜盘";
+                for(int i=0;i<3;i++) if(CrownNear(feet,DialSite(i),1.28f)) return "F  Turn the brass dial";
             if(Set(WardenDown) && !Set(RiverFlowing))
                 for(int i=0;i<3;i++) if(CrownNear(feet,Station(i),1.65f))
-                    return (i==0?"F  开进水阀":i==1?"F  打开连通管":"F  放空副槽")+"     主 "+mainVolume+" / 5     副 "+sideVolume+" / 3";
+                    return (i==0?"F  Open the intake":i==1?"F  Open the transfer valve":"F  Drain the side tank")+"     Main "+mainVolume+" / 5     Side "+sideVolume+" / 3";
             return null;
         }
         bool OperateRegulator(Vector3 feet)
         {
             if(!Set(DistributorAligned)) for(int i=0;i<3;i++) if(CrownNear(feet,DialSite(i),1.28f))
             {
-                if(!Set(WeightSet) || !Set(ChartLit)) {Session.Notice(!Set(WeightSet)?"传动轴被配重卡住。":"盘上的珐琅纹章隐在暗处。");return true;}
+                if(!Set(WeightSet) || !Set(ChartLit)) {Session.Notice(!Set(WeightSet)?"The counterweight has jammed the shaft.":"The enamel crests on the dials are hidden in shadow.");return true;}
                 dialMarks[i]=(dialMarks[i]+1)%3;
                 if(i<2)dialMarks[i+1]=(dialMarks[i+1]+1)%3;
                 RefreshRegulators();Session.Cue("lock",feet);
-                if(dialMarks[0]==0 && dialMarks[1]==1 && dialMarks[2]==2)MarkCrown(DistributorAligned,"三枚铜销同时落入凹口。");
+                if(dialMarks[0]==0 && dialMarks[1]==1 && dialMarks[2]==2)MarkCrown(DistributorAligned,"All three brass pins drop into their notches.");
                 else Session.Checkpoint();
                 return true;
             }
