@@ -186,7 +186,13 @@ namespace ShifterGame
                 Text(new Rect(w*.5f-258,h-81,516,33),prompt,15,paper,TextAnchor.MiddleCenter);
             }
             if (!string.IsNullOrEmpty(S.Message) && Time.unscaledTime<S.MessageUntil)
-                TextWithShadow(new Rect(w*.5f-265,16,530,45),S.Message,16);
+            {
+                float bottom = string.IsNullOrEmpty(prompt) ? h-46 : h-89;
+                Rect notice = new Rect((w-620)*.5f, bottom-62, 620, 62);
+                Fill(notice, ink);
+                Text(new Rect(notice.x+14, notice.y+3, notice.width-28, notice.height-6),
+                    S.Message, 18, paper, TextAnchor.MiddleCenter);
+            }
             if(S.HasSigil)
             {
                 float sec=Mathf.Max(0,p.ReadyAt[f]-Time.time);
@@ -251,11 +257,6 @@ namespace ShifterGame
                 float segment=(width-44)/5;
                 Fill(new Rect(x+15+i*(segment+3),121,segment,3),i<=lesson?ShifterPlayer.Colors[i]:washed);
             }
-        }
-        void TextWithShadow(Rect r,string s,int size)
-        {
-            r.x+=1;r.y+=2;Text(r,s,size,Color.black,TextAnchor.MiddleCenter);
-            r.x-=1;r.y-=2;Text(r,s,size,paper,TextAnchor.MiddleCenter);
         }
         void Wheel()
         {

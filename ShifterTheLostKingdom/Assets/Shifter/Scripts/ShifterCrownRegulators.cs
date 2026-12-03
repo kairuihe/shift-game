@@ -78,7 +78,12 @@ namespace ShifterGame
         string RegulatorPrompt(Vector3 feet)
         {
             if(!Set(DistributorAligned))
-                for(int i=0;i<3;i++) if(CrownNear(feet,DialSite(i),1.28f)) return "F  Turn the brass dial";
+                for(int i=0;i<3;i++) if(CrownNear(feet,DialSite(i),1.28f))
+                {
+                    if(!Set(WeightSet)) return "F  Inspect the jammed dial";
+                    if(!Set(ChartLit)) return "F  Inspect the unlit dial";
+                    return "F  Turn the brass dial";
+                }
             if(Set(WardenDown) && !Set(RiverFlowing))
                 for(int i=0;i<3;i++) if(CrownNear(feet,Station(i),1.65f))
                     return (i==0?"F  Open the intake":i==1?"F  Open the transfer valve":"F  Drain the side tank")+"     Main "+mainVolume+" / 5     Side "+sideVolume+" / 3";
@@ -88,7 +93,13 @@ namespace ShifterGame
         {
             if(!Set(DistributorAligned)) for(int i=0;i<3;i++) if(CrownNear(feet,DialSite(i),1.28f))
             {
-                if(!Set(WeightSet) || !Set(ChartLit)) {Session.Notice(!Set(WeightSet)?"The counterweight has jammed the shaft.":"The enamel crests on the dials are hidden in shadow.");return true;}
+                if(!Set(WeightSet) || !Set(ChartLit))
+                {
+                    Session.Notice(!Set(WeightSet)
+                        ? "The shaft is jammed. Use Stone's Push (E) beside the counterweight."
+                        : "The crests are dark. Use Halo's Guiding Light (E) beside the chart to the east.");
+                    return true;
+                }
                 dialMarks[i]=(dialMarks[i]+1)%3;
                 if(i<2)dialMarks[i+1]=(dialMarks[i+1]+1)%3;
                 RefreshRegulators();Session.Cue("lock",feet);
