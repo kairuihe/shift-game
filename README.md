@@ -1,5 +1,15 @@
 # Shift Game
 
+## Game Off 2026 · Shifter: The Lost Kingdom
+
+Open `ShifterTheLostKingdom` in Unity 6000.3.21f1 to play or build the seven-chapter campaign. The original jam submission and the latest bug fixes are available separately.
+
+- [Original jam source · 0.6.3](https://github.com/kairuihe/shift-game/tree/5edc9e74356e88cec77b888bd54cd6215bd93758/ShifterTheLostKingdom)
+- [Current campaign source](https://github.com/kairuihe/shift-game/tree/chapter/crown-aqueduct/ShifterTheLostKingdom)
+- [Play on itch.io](https://kairui-he.itch.io/shift-the-lost-kingdom)
+
+## 主分支项目
+
 Unity 项目位于仓库的 `shift/` 文件夹中。
 
 ## 打开项目
