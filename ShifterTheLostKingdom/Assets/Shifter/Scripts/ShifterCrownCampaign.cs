@@ -47,7 +47,13 @@ namespace ShifterGame
             get
             {
                 if (!SouthOpen) return "Reopen the south water gate";
-                if (!Set(WindlassOpen)) return "Cross the dry canal and reach the royal court";
+                if (!Set(WindlassOpen))
+                {
+                    if (!Set(WheelBraked)) return "Aim Iris at the east canal wheel and press E to freeze it";
+                    if (!Set(RootsWoven)) return "Use Flora (E) at the roots on the west side of the canal";
+                    if (!Set(NorthBankSecure)) return "Cross the root bridge and clear the north bank";
+                    return "Use Trace (E) to pass the north grille, then work the winch (F)";
+                }
                 if (!Set(WardenDown)) return "Retake the main sluice";
                 return Set(RiverFlowing) ? "Return the river to the capital" : "Restore pressure in the main canal";
             }
@@ -171,7 +177,9 @@ namespace ShifterGame
             {
                 chasingShadow=false; beyondGrille=false;
                 p.Warp(CrownCheckpoint);
-                Session.Notice("The waterkeepers' lifeline pulls you back to shore.");
+                Session.Notice(SouthOpen && feet.y < -1.85f && feet.z >= 18 && feet.z <= 25.5f
+                    ? "The canal bed is too deep. Cross on the root bridge."
+                    : "The waterkeepers' lifeline pulls you back to shore.");
                 return;
             }
             if (!startedCrown)
