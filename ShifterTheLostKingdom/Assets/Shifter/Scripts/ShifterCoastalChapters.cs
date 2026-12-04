@@ -7,6 +7,9 @@ namespace ShifterGame
     public sealed partial class ShifterLevel
     {
         const int OuterSecure=1, FirstSeal=2, SpanDown=4, InnerSecure=8, SecondSeal=16, DuelWon=32, ExitTaken=64;
+        const string GangwayObjective = "Use Stone's E at the crane counterweight on the west side of the south quay";
+        const string TidePointerObjective = "Face the east dial with Iris. Press E as the needle reaches the blue mark at the top";
+        const float DialInspectRange = 2.45f;
         bool Port => gameObject.scene.name=="MistHarbor";
         public bool IsSequel => Port || gameObject.scene.name=="BlackCrownObservatory";
         public float LandmarkFraming(float playerZ) => IsLegacy ? (Set(64)?Mathf.SmoothStep(0,1,Mathf.InverseLerp(64,72,playerZ)):0) : IsSequel && Set(DuelWon)
@@ -22,8 +25,8 @@ namespace ShifterGame
             Set(SpanDown) ? new Vector3(SpanX,.1f,25.2f) :
             Set(FirstSeal) && Set(OuterSecure) ? new Vector3(0,.1f,13) : SequelArrival;
         string SequelObjective => !Set(FirstSeal) ? (Port?"Restore the missing harmony of the pilot bell":"Guide the starlight to the northern moon bowl") :
-            !Set(OuterSecure) ? "Retake the outer court" : !Set(SpanDown) ? (Port?"Reconnect the loading gangway":"Cross the broken star bridge") :
-            !Set(SecondSeal) ? (Port?"Set the tide pointer in the bell room":"Recreate the eclipse in the gallery") :
+            !Set(OuterSecure) ? "Retake the outer court" : !Set(SpanDown) ? (Port?GangwayObjective:"Cross the broken star bridge") :
+            !Set(SecondSeal) ? (Port?TidePointerObjective:"Recreate the eclipse in the gallery") :
             !Set(InnerSecure) ? "Clear the inner gallery" : !Set(DuelWon) ? "Break through the guards at "+StoryArea :
             Port ? "Ring the homecoming bell" : "Take the Black Crown from the celestial globe";
         readonly List<ShifterEnemy> coastEnemies=new List<ShifterEnemy>();
@@ -222,12 +225,15 @@ namespace ShifterGame
             {hasLight=true;DrawOptics(true);if(!Set(FirstSeal))Session.Checkpoint();}
             if(GateOne && !Set(SpanDown) && form==(Port?0:3) && Beside(feet,BridgeControl,3.3f))
             {StageDone(SpanDown);return true;}
-            if(Port && Set(SpanDown) && !Set(SecondSeal) && form==2 && Beside(feet,clockAt,4.2f))
+            if(Port && !Set(SecondSeal) && form==2 && Beside(feet,clockAt,4.2f))
             {
+                if(!Set(SpanDown)) { Session.Notice(SequelObjective); return false; }
                 Vector3 d=clockAt-feet;d.y=0;
-                if(d.sqrMagnitude>.12f && Vector3.Dot(d.normalized,aim.normalized)<.55f)return false;
-                if(Mathf.Abs(coastDegrees)>22) {Session.Cue("step",clockAt);return false;}
-                coastDegrees=0;StageDone(SecondSeal);return true;
+                if(d.sqrMagnitude>.12f && Vector3.Dot(d.normalized,aim.normalized)<.55f)
+                { Session.Notice("Aim at the dial's base, then cast Frost Jet with E."); return false; }
+                if(Mathf.Abs(coastDegrees)>22)
+                { Session.Cue("step",clockAt); Session.Notice("The needle was outside the blue mark. Cast again as it passes the top."); return false; }
+                coastDegrees=0;StageDone(SecondSeal);Session.Notice("The tide pointer is locked in place.");return true;
             }
             return form!=0 && form!=3;
         }
@@ -243,8 +249,9 @@ namespace ShifterGame
                 for(int i=0;i<2;i++) if(Beside(feet,DialAt(i))) return "F  Turn the star dial";
             }
             if(Set(DuelWon) && Beside(feet,ChapterExit))return Port?"F  Ring the homecoming bell":"F  Take the Black Crown";
-            if(Port && Set(SpanDown) && !Set(SecondSeal) && Beside(feet,clockAt,2.45f))return "F  Inspect the escapement";
-            if(GateOne && !Set(SpanDown) && Beside(feet,BridgeControl,2.35f))return Port?"F  Inspect the counterweight":"F  Inspect the bridge roots";
+            if(Port && !Set(SecondSeal) && Beside(feet,clockAt,DialInspectRange))
+                return Set(SpanDown) ? "Iris · E  Freeze the needle at the blue mark" : "F  Inspect the locked dial";
+            if(GateOne && !Set(SpanDown) && Beside(feet,BridgeControl,2.35f))return Port?"Stone · E  Push the crane counterweight":"F  Inspect the bridge roots";
             return "";
         }
 
@@ -270,10 +277,10 @@ namespace ShifterGame
                 else {turned[i]=!turned[i];Session.Cue("push",mirrors[i]);DrawOptics(true);if(!Set(FirstSeal))Session.Checkpoint();}
                 return;
             }
-            if(GateOne && !Set(SpanDown) && Beside(feet,BridgeControl))
-            {Session.Notice(Port?"The counterweight still hangs beneath the crane arm.":"A bundle of green roots lies inside the cracked bridge footing.");return;}
-            if(Port && !Set(SecondSeal) && Beside(feet,clockAt))
-            {Session.Notice("When the gold needle crosses the central frost mark, the escapement teeth mesh.");return;}
+            if(GateOne && !Set(SpanDown) && Beside(feet,BridgeControl,2.35f))
+            {Session.Notice(Port?GangwayObjective:"A bundle of green roots lies inside the cracked bridge footing.");return;}
+            if(Port && !Set(SecondSeal) && Beside(feet,clockAt,DialInspectRange))
+            {Session.Notice(SequelObjective);return;}
             if(!Port && !Set(SecondSeal) && Set(SpanDown))
             {
                 if(Beside(feet,EclipseChart)) {Session.Notice("The carved wings face away from each other. The west dial faces sunrise, the east dial sunset.");return;}
