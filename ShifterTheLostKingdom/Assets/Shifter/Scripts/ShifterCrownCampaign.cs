@@ -49,7 +49,7 @@ namespace ShifterGame
                 if (!Set(CourtSecured)) return "Defeat the square guards. Aim and left-click to attack.";
                 if (!Set(WeightSet)) return "Use Stone (E) beside the west counterweight";
                 if (!Set(ChartLit)) return "Use Halo (E) beside the chart on the east side";
-                if (!Set(DistributorAligned)) return "Align the three brass dials at the south gate (F)";
+                if (!Set(DistributorAligned)) return "Align the three brass gate dials northwest of the east chart (F)";
                 if (!Set(WindlassOpen))
                 {
                     if (!Set(WheelBraked)) return "Aim Iris at the east canal wheel and press E to freeze it";
