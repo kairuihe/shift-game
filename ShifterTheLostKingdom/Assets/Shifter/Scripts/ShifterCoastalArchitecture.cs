@@ -6,6 +6,7 @@ namespace ShifterGame
     {
         Material plank, timber, rust, cream, navy, jade, sky, ivoryMetal, nightPaving;
         const string SequelShell="Campaign precinct";
+        static readonly Rect SailmakersPier = Rect.MinMaxRect(-7.7f, 24f, 7.8f, 40f);
 
         void CoastalPalette()
         {
@@ -102,7 +103,7 @@ namespace ShifterGame
             }
             Wharf("Pilots' pontoon",-8.2f,8.2f,-13.5f,11.2f);
             Wharf("Crane runway",-7.8f,6.5f,11.2f,17.5f);
-            Wharf("Sailmakers' pier",-7.7f,7.8f,24,40);
+            Wharf("Sailmakers' pier", SailmakersPier.xMin, SailmakersPier.xMax, SailmakersPier.yMin, SailmakersPier.yMax);
             Wharf("Harbor court",-8.5f,8.5f,40,60);
             for(int side=-1;side<=1;side+=2)
             {

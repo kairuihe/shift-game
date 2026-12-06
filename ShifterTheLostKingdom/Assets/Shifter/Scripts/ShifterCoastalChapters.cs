@@ -7,7 +7,7 @@ namespace ShifterGame
     public sealed partial class ShifterLevel
     {
         const int OuterSecure=1, FirstSeal=2, SpanDown=4, InnerSecure=8, SecondSeal=16, DuelWon=32, ExitTaken=64;
-        const string GangwayObjective = "Use Stone's E at the crane counterweight on the west side of the south quay";
+        const string GangwayObjective = "Use Stone's E at the west crane on the south quay, or cross to the far pier with Trace";
         const string TidePointerObjective = "Face the east dial with Iris. Press E as the needle reaches the blue mark at the top";
         const float DialInspectRange = 2.45f;
         bool Port => gameObject.scene.name=="MistHarbor";
@@ -187,6 +187,11 @@ namespace ShifterGame
                     int bit=coastWave==0?OuterSecure:coastWave==1?InnerSecure:DuelWon;
                     coastWave=-1;StageDone(bit);
                 }
+            }
+            if (Port && GateOne && !Set(SpanDown) && p.Body.isGrounded && SailmakersPier.Contains(new Vector2(feet.x, feet.z)))
+            {
+                StageDone(SpanDown);
+                Session.Notice("Far pier reached. The gangway lowers behind you.");
             }
             if(coastWave<0 && Set(SpanDown) && !Set(InnerSecure) && feet.z>=24)CoastEncounter(1);
             if(coastWave<0 && GateTwo && !Set(DuelWon) && feet.z>=41.8f)CoastEncounter(2);
