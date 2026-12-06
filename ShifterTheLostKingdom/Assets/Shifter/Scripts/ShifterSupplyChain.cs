@@ -135,18 +135,38 @@ namespace ShifterGame
                 DeployDistrict(stage);
             TickDistrictCombat(player);
             TickDistrictMachines(player);
-            Prompt=DistrictPrompt(feet);
+            Prompt=DistrictPrompt(feet,player.Form);
             if(Keyboard.current!=null && Keyboard.current.fKey.wasPressedThisFrame)InteractLegacy(player);
             if(Set(CivicChoice) && Time.time>=journeyEnd)Session.Finish();
         }
-        string DistrictPrompt(Vector3 p)
+        string DistrictPrompt(Vector3 p,int form)
         {
             if(Set(CrownOut) && Beside(p,ReturnAltar,2.6f))return ReturnActs[District];
             int s=StreetStage;
             if(s==3)return "";
             if(Beside(p,BookAt(s)))return "F  Read the residents' notes";
             int at=FindStation(s,p,2.12f);
-            return at>=0 && !Set(Mechanism(s))?stations[s,at].label:"";
+            if(at<0 || Set(Mechanism(s)))return "";
+            string action = stations[s,at].label;
+            if(District==1 && s==0)
+                return PollinationPrompt(at, localRule[s], form, action);
+            return action;
+        }
+        static string PollinationPrompt(int plant, int progress, int form, string action)
+        {
+            bool opened = (progress & 1) != 0;
+            bool gathered = (progress & 2) != 0;
+            bool pollinated = (progress & 4) != 0;
+            if (plant == 0)
+            {
+                if (!opened)
+                    return form == 3 ? "E  Open the honey bloom with Vineweave" : "The closed petals bear Flora's vine crest.";
+                if (!gathered) return action;
+                return pollinated ? "The honey bloom has given its pollen." : "Pollen clings to you. The shaded plant is waiting.";
+            }
+            if (!gathered) return "The shaded plant is waiting for pollen.";
+            if (!pollinated) return action;
+            return form == 1 ? "E  Warm the seed case with Guiding Light" : "The seed case is cold. Halo's sun crest marks its shell.";
         }
         void InteractLegacy(ShifterPlayer player)
         {
