@@ -56,6 +56,14 @@ namespace ShifterGame
         public float MessageUntil { get; private set; }
         const string SaveKey = "emberworkshop.tutorial.v1";
         const string CampaignKey = "shifter.crown-aqueduct.v1";
+        const string UnlockedKey = "shifter.story.unlocked";
+        const string CurrentKey = "shifter.story.current";
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        static extern string ReadBrowserProgress(string key);
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        static extern void WriteBrowserProgress(string key, string value);
+#endif
         enum Arrival { Title, New, Continue, Retry }
         static Arrival next;
         WorkshopAudio sound;
@@ -97,10 +105,14 @@ namespace ShifterGame
                 else
                 {
                     CanContinue = ReadSave(0) != null;
-                    UnlockedChapter = Mathf.Clamp(PlayerPrefs.GetInt("shifter.story.unlocked",1),1,LastChapter);
-                    for (int i=1;i<LastChapter;i++)
-                        if (ReadSave(i)?.completed == true) UnlockedChapter = Mathf.Max(UnlockedChapter,i+1);
-                    ContinueChapter = Mathf.Clamp(PlayerPrefs.GetInt("shifter.story.current",UnlockedChapter),1,UnlockedChapter);
+                    UnlockedChapter = ReadChapterNumber(UnlockedKey, 1);
+                    for (int i=1; i<=LastChapter; i++)
+                    {
+                        var checkpoint = ReadSave(i);
+                        if (checkpoint != null)
+                            UnlockedChapter = Mathf.Max(UnlockedChapter, checkpoint.completed ? Mathf.Min(i+1, LastChapter) : i);
+                    }
+                    ContinueChapter = Mathf.Clamp(ReadChapterNumber(CurrentKey, UnlockedChapter), 1, UnlockedChapter);
                     if (ReadSave(ContinueChapter)?.completed == true && ContinueChapter<UnlockedChapter) ContinueChapter++;
                     var chapter = ReadSave(ContinueChapter);
                     CanContinueCampaign = chapter != null && !chapter.completed;
@@ -161,8 +173,15 @@ namespace ShifterGame
         public void StartChapter(int number,bool resume)
         {
             if (number<1 || number>=ChapterScenes.Length) return;
-            PlayerPrefs.SetInt("shifter.story.current",number);
+            WriteChapterNumber(CurrentKey, number);
+            PlayerPrefs.Save();
             Reload(ChapterScenes[number],resume ? Arrival.Continue : Arrival.New);
+        }
+        public void RecoverChapter(int number)
+        {
+            if (number <= UnlockedChapter || number > LastChapter) return;
+            WriteChapterNumber(UnlockedKey, Mathf.Max(number, ReadChapterNumber(UnlockedKey, 1)));
+            StartChapter(number, true);
         }
         public void AdvanceChapter()
         {
@@ -219,9 +238,9 @@ namespace ShifterGame
             }
             if (IsCampaign)
             {
-                int unlocked=Mathf.Max(PlayerPrefs.GetInt("shifter.story.unlocked",1),Mathf.Min(LastChapter,Chapter+1));
-                PlayerPrefs.SetInt("shifter.story.unlocked",unlocked);
-                PlayerPrefs.SetInt("shifter.story.current",Mathf.Min(LastChapter,Chapter+1));
+                int nextChapter = Mathf.Min(LastChapter, Chapter+1);
+                WriteChapterNumber(UnlockedKey, Mathf.Max(ReadChapterNumber(UnlockedKey, 1), nextChapter));
+                WriteChapterNumber(CurrentKey, nextChapter);
             }
             Save(true);
             Cue("finish", Player.transform.position);
@@ -241,16 +260,50 @@ namespace ShifterGame
                 health = (float[])Player.Health.Clone(), cooldown = new float[5]
             };
             for (int i = 0; i < 5; i++) data.cooldown[i] = Mathf.Max(0, Player.ReadyAt[i] - Time.time);
-            PlayerPrefs.SetString(SaveKeys[Chapter], JsonUtility.ToJson(data));
+            string json = JsonUtility.ToJson(data);
+            PlayerPrefs.SetString(SaveKeys[Chapter], json);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            WriteBrowserProgress(SaveKeys[Chapter], json);
+#endif
             PlayerPrefs.Save();
+        }
+        static int ReadChapterNumber(string key, int fallback)
+        {
+            int local = Mathf.Clamp(PlayerPrefs.GetInt(key, fallback), 1, LastChapter);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (int.TryParse(ReadBrowserProgress(key), out int shared) && shared >= 1 && shared <= LastChapter)
+                return key == UnlockedKey ? Mathf.Max(local, shared) : shared;
+            if (PlayerPrefs.HasKey(key)) WriteBrowserProgress(key, local.ToString());
+#endif
+            return local;
+        }
+        static void WriteChapterNumber(string key, int number)
+        {
+            PlayerPrefs.SetInt(key, number);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            WriteBrowserProgress(key, number.ToString());
+#endif
         }
         static WorkshopSave ReadSave(int chapter)
         {
             string key = SaveKeys[chapter];
-            if (!PlayerPrefs.HasKey(key)) return null;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            var shared = ParseSave(chapter, ReadBrowserProgress(key));
+            if (shared != null) return shared;
+#endif
+            string json = PlayerPrefs.GetString(key, "");
+            var local = ParseSave(chapter, json);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (local != null) WriteBrowserProgress(key, json);
+#endif
+            return local;
+        }
+        static WorkshopSave ParseSave(int chapter, string json)
+        {
+            if (string.IsNullOrEmpty(json)) return null;
             try
             {
-                var data = JsonUtility.FromJson<WorkshopSave>(PlayerPrefs.GetString(key));
+                var data = JsonUtility.FromJson<WorkshopSave>(json);
                 return data != null && data.Valid && (chapter==0 || data.flags < (chapter==1 ? 1024 : chapter<=3 ? 128 : 256)) ? data : null;
             }
             catch (ArgumentException) { return null; }

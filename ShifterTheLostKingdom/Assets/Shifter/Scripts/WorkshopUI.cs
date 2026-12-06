@@ -17,6 +17,7 @@ namespace ShifterGame
         readonly Texture2D[] portraits = new Texture2D[5];
         Font font, serif;
         GUIStyle label;
+        bool recoveringChapter;
         readonly GUIContent textContent = new GUIContent();
         float w,h;
         ShifterSession S => ShifterSession.I;
@@ -102,7 +103,7 @@ namespace ShifterGame
             if(Button(new Rect(x,by+52,270,38),"Tutorial · Ember Workshop")) S.StartTutorial(false);
             if(S.CanContinue && Button(new Rect(x,by+97,270,36),"Resume Tutorial")) S.StartTutorial(true);
             float chapterY = by+(S.CanContinue?141:97);
-            if(Button(new Rect(x,chapterY,270,36),"Chapter Select")) S.ShowChapters();
+            if(Button(new Rect(x,chapterY,270,36),"Chapter Select")) { recoveringChapter = false; S.ShowChapters(); }
             float settingsY = chapterY+43;
 #if UNITY_WEBGL && !UNITY_EDITOR
             if(Button(new Rect(x,settingsY,270,36),"Settings")) S.Settings();
@@ -117,15 +118,24 @@ namespace ShifterGame
             const float width=780;
             float x=(w-width)*.5f,y=(h-400)*.5f;
             Text(new Rect(x,y,width,49),"Chapter Select",34,paper);
+            if (recoveringChapter)
+                Text(new Rect(x,y+47,width,27),"Choose the last chapter you reached to reopen it from the beginning.",17,brass);
             for(int i=1;i<=ShifterSession.LastChapter;i++)
             {
                 int column=(i-1)%2,row=(i-1)/2;
                 string name="Chapter "+i+"    ·    "+ShifterSession.ChapterNames[i];
-                if(i>S.UnlockedChapter)name+="    ·    Locked";
-                if(Button(new Rect(x+column*395,y+66+row*58,381,48),name,i==S.ContinueChapter,i<=S.UnlockedChapter))
-                    S.StartChapter(i,true);
+                bool locked = i > S.UnlockedChapter;
+                if (locked && !recoveringChapter) name += "    ·    Locked";
+                bool enabled = recoveringChapter ? locked : !locked;
+                if(Button(new Rect(x+column*395,y+82+row*58,381,48),name,i==S.ContinueChapter,enabled))
+                {
+                    if (recoveringChapter) S.RecoverChapter(i);
+                    else S.StartChapter(i,true);
+                }
             }
             if(Button(new Rect(x,y+319,230,44),"Title Screen"))S.CloseChapters();
+            if (S.UnlockedChapter < ShifterSession.LastChapter && Button(new Rect(x+250,y+319,305,44),recoveringChapter ? "Cancel recovery" : "Recover lost progress"))
+                recoveringChapter = !recoveringChapter;
         }
         void Prologue()
         {
